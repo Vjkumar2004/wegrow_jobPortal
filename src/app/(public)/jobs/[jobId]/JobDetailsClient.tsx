@@ -22,6 +22,7 @@ import {
   ArrowLeft,
   Users,
   ExternalLink,
+  Lock,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { applicationsService } from "@/services/applications.service";
@@ -42,21 +43,24 @@ export default function JobDetailsClient({ job }: { job: Job }) {
   const [phone, setPhone] = useState("+91 98765 43210");
   const [coverNote, setCoverNote] = useState("");
 
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
   useEffect(() => {
     const user = authService.getCurrentUser();
+    setCurrentUser(user);
     if (user && user.role === "STUDENT") {
       router.replace(`/student/jobs/${job.id}`);
     }
   }, [job.id, router]);
 
   const handleApplyClick = () => {
-    if (job.isExternal && job.externalApplyUrl) {
-      window.open(job.externalApplyUrl, "_blank", "noopener,noreferrer");
-      return;
-    }
     const user = authService.getCurrentUser();
     if (!user || user.role !== "STUDENT") {
-      router.push(`/student/login?redirect=/student/jobs/${job.id}`);
+      router.push(`/student/login?redirect=/student/jobs/${job.id}?apply=true`);
+      return;
+    }
+    if (job.isExternal && job.externalApplyUrl) {
+      window.open(job.externalApplyUrl, "_blank", "noopener,noreferrer");
       return;
     }
     router.push(`/student/jobs/${job.id}?apply=true`);
@@ -163,7 +167,8 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                     onClick={handleApplyClick}
                     className="font-bold px-6 bg-[#FF6B00] hover:bg-[#E05E00] text-white flex items-center gap-1.5"
                   >
-                    <span>Apply on Official Site</span>
+                    {!currentUser && <Lock className="w-4 h-4" />}
+                    <span>{currentUser ? "Apply on Official Site" : "Login to Apply"}</span>
                     <ExternalLink className="w-4 h-4" />
                   </Button>
                 ) : applied ? (
@@ -180,9 +185,10 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                     variant="secondary"
                     size="md"
                     onClick={handleApplyClick}
-                    className="font-bold px-6"
+                    className="font-bold px-6 flex items-center gap-1.5"
                   >
-                    Apply Now
+                    {!currentUser && <Lock className="w-4 h-4" />}
+                    <span>{currentUser ? "Apply Now" : "Login to Apply"}</span>
                   </Button>
                 )}
               </div>
@@ -328,7 +334,8 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                   onClick={handleApplyClick}
                   className="w-full font-bold shadow-md bg-[#FF6B00] hover:bg-[#E05E00] text-white flex items-center justify-center gap-2"
                 >
-                  <span>Apply on Official Site</span>
+                  {!currentUser && <Lock className="w-4 h-4" />}
+                  <span>{currentUser ? "Apply on Official Site" : "Login to Apply"}</span>
                   <ExternalLink className="w-4 h-4" />
                 </Button>
               ) : applied ? (
@@ -345,10 +352,18 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                   variant="secondary"
                   size="md"
                   onClick={handleApplyClick}
-                  className="w-full font-bold shadow-md"
+                  className="w-full font-bold shadow-md flex items-center justify-center gap-2"
                 >
-                  Apply Now
+                  {!currentUser && <Lock className="w-4 h-4" />}
+                  <span>{currentUser ? "Apply Now" : "Login to Apply"}</span>
                 </Button>
+              )}
+
+              {!currentUser && (
+                <p className="text-[11px] text-slate-500 text-center mt-2.5 flex items-center justify-center gap-1.5 font-medium">
+                  <Lock className="w-3 h-3 text-slate-400" />
+                  <span>Student sign-in required to access application links</span>
+                </p>
               )}
             </div>
           </div>

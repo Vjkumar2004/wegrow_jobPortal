@@ -5,7 +5,7 @@ import Link from "next/link";
 import { jobsService } from "@/services/jobs.service";
 import { Job } from "@/types";
 import { formatSalary } from "@/lib/utils";
-import { ExternalLink, MapPin, Flame } from "lucide-react";
+import { MapPin, Flame, ChevronRight } from "lucide-react";
 
 // Fallback featured high-priority jobs to ensure continuous smooth rendering
 const FALLBACK_PRIORITY_JOBS: Partial<Job>[] = [
@@ -129,7 +129,8 @@ export default function HighPriorityJobMarquee() {
           <div className="marquee-jobs-track flex items-center gap-3 sm:gap-4 will-change-transform">
             {marqueeItems.map((job, idx) => {
               const uniqueKey = `${job.id}-${idx}`;
-              const targetUrl = job.isExternal && job.externalApplyUrl ? job.externalApplyUrl : `/jobs/${job.id}`;
+              // Always navigate to the dedicated Job Details page first
+              const targetUrl = `/jobs/${job.id}`;
               const isExternal = Boolean(job.isExternal);
               const salaryText = (job.salaryMin || job.salaryMax) ? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹") : null;
 
@@ -140,8 +141,6 @@ export default function HighPriorityJobMarquee() {
                 >
                   <Link
                     href={targetUrl}
-                    target={isExternal && job.externalApplyUrl ? "_blank" : undefined}
-                    rel={isExternal && job.externalApplyUrl ? "noopener noreferrer" : undefined}
                     className="group inline-flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white border border-white/15 hover:border-orange-400/60 shadow-xs hover:shadow-lg backdrop-blur-md transition-all duration-200"
                   >
                     {/* Logo */}
@@ -165,7 +164,7 @@ export default function HighPriorityJobMarquee() {
                         </span>
                         {isExternal ? (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-md bg-[#FF6B00]/90 group-hover:bg-[#FF6B00] text-white text-[9px] font-extrabold uppercase tracking-tight">
-                            External ↗
+                            External
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-emerald-500/90 group-hover:bg-emerald-600 text-white text-[9px] font-extrabold uppercase tracking-tight">
@@ -198,7 +197,7 @@ export default function HighPriorityJobMarquee() {
 
                     {/* Arrow / Action Icon */}
                     <div className="w-5 h-5 rounded-full bg-white/15 group-hover:bg-[#FF6B00] flex items-center justify-center shrink-0 text-white transition-all duration-200 group-hover:translate-x-0.5">
-                      <ExternalLink className="w-3 h-3 stroke-[2.5]" />
+                      <ChevronRight className="w-3 h-3 stroke-[2.5]" />
                     </div>
                   </Link>
                 </div>

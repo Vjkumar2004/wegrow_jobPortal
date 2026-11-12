@@ -152,15 +152,19 @@ export default function StudentJobDetailsClient({
     };
   }, [job.id]);
 
-  // Automatically trigger apply modal if navigated with ?apply=true
+  // Automatically trigger apply modal or external link if navigated with ?apply=true
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.get("apply") === "true" && !isApplied) {
-        setApplyModalOpen(true);
+        if (job.isExternal && job.externalApplyUrl) {
+          window.open(job.externalApplyUrl, "_blank", "noopener,noreferrer");
+        } else {
+          setApplyModalOpen(true);
+        }
       }
     }
-  }, [isApplied]);
+  }, [isApplied, job.isExternal, job.externalApplyUrl]);
 
   // Handle sticky header on scroll & scroll spy
   useEffect(() => {
@@ -1054,7 +1058,17 @@ export default function StudentJobDetailsClient({
               </div>
 
               {/* Apply / Status Button */}
-              {isApplied ? (
+              {job.isExternal && job.externalApplyUrl ? (
+                <a
+                  href={job.externalApplyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-11 rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#FF8533] text-white font-bold text-xs transition-all shadow-md hover:shadow-orange-500/20 active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>Apply on Official Site</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : isApplied ? (
                 <button
                   disabled
                   className="w-full h-11 rounded-xl bg-[#E8F8EF] text-[#22B573] border border-[#C6F0D8] font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed shadow-none"
