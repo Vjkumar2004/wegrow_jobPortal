@@ -220,7 +220,7 @@ export default function HighPriorityJobMarquee() {
         .marquee-jobs-track {
           display: flex;
           width: max-content;
-          animation: marqueeJobsLoop 34s linear infinite;
+          animation: marqueeJobsLoop 75s linear infinite;
         }
 
         .marquee-jobs-track:hover {
