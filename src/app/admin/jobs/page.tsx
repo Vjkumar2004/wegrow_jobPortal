@@ -115,32 +115,33 @@ export default function AdminJobsPage() {
         status: externalForm.status,
       };
 
-      const res = await adminService.createExternalJob(payload);
-      if (res.success) {
-        showToast("External job posted successfully with WeGrow Jobz logo branding!");
-        setIsExternalModalOpen(false);
-        setExternalForm({
-          title: "",
-          companyName: "",
-          externalApplyUrl: "",
-          location: "Bengaluru, Karnataka",
-          employmentType: "FULL_TIME",
-          workMode: "ON_SITE",
-          minExperience: 0,
-          maxExperience: 2,
-          salaryMin: "",
-          salaryMax: "",
-          isSalaryDisclosed: true,
-          description: "",
-          responsibilities: "",
-          requirements: "",
-          skills: "",
-          deadline: "",
-          status: "PUBLISHED",
-        });
-        fetchJobs(1);
-        refreshStats();
+      await adminService.createExternalJob(payload);
+      setIsExternalModalOpen(false);
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", window.location.pathname);
       }
+      showToast("External job posted successfully with WeGrow Jobz logo branding!");
+      setExternalForm({
+        title: "",
+        companyName: "",
+        externalApplyUrl: "",
+        location: "Bengaluru, Karnataka",
+        employmentType: "FULL_TIME",
+        workMode: "ON_SITE",
+        minExperience: 0,
+        maxExperience: 2,
+        salaryMin: "",
+        salaryMax: "",
+        isSalaryDisclosed: true,
+        description: "",
+        responsibilities: "",
+        requirements: "",
+        skills: "",
+        deadline: "",
+        status: "PUBLISHED",
+      });
+      fetchJobs(1);
+      refreshStats();
     } catch (err: any) {
       showToast(err.message || "Failed to post external job", "error");
     } finally {
@@ -218,6 +219,7 @@ export default function AdminJobsPage() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("create") === "external" || params.get("action") === "new") {
         setIsExternalModalOpen(true);
+        window.history.replaceState(null, "", window.location.pathname);
       }
     }
   }, []);
@@ -727,7 +729,15 @@ export default function AdminJobsPage() {
         {/* POST EXTERNAL JOB MODAL                                        */}
         {/* ============================================================== */}
         {isExternalModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto"
+            onClick={() => {
+              setIsExternalModalOpen(false);
+              if (typeof window !== "undefined") {
+                window.history.replaceState(null, "", window.location.pathname);
+              }
+            }}
+          >
             <div
               className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-200"
               onClick={(e) => e.stopPropagation()}
@@ -749,7 +759,12 @@ export default function AdminJobsPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsExternalModalOpen(false)}
+                  onClick={() => {
+                    setIsExternalModalOpen(false);
+                    if (typeof window !== "undefined") {
+                      window.history.replaceState(null, "", window.location.pathname);
+                    }
+                  }}
                   className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -1001,7 +1016,12 @@ export default function AdminJobsPage() {
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                   <button
                     type="button"
-                    onClick={() => setIsExternalModalOpen(false)}
+                    onClick={() => {
+                      setIsExternalModalOpen(false);
+                      if (typeof window !== "undefined") {
+                        window.history.replaceState(null, "", window.location.pathname);
+                      }
+                    }}
                     className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
                   >
                     Cancel
