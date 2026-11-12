@@ -150,6 +150,8 @@ export function mapBackendJobToFrontend(bj: BackendPublicJob): Job {
     hasApplied: Boolean((bj as any).hasApplied),
     applicationId: (bj as any).applicationId || undefined,
     hiringStages: Array.isArray((bj as any).hiringStages) ? (bj as any).hiringStages : undefined,
+    isExternal: Boolean((bj as any).isExternal),
+    externalApplyUrl: (bj as any).externalApplyUrl || undefined,
   };
 }
 

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Job } from "@/types";
-import { MapPin, Briefcase, IndianRupee, Clock, Bookmark, Building2 } from "lucide-react";
+import { MapPin, Briefcase, IndianRupee, Clock, Bookmark, Building2, ExternalLink } from "lucide-react";
 import { Badge } from "../common/Badge";
 import { Button } from "../common/Button";
 import { formatSalary, formatDate, getCompanyLogoUrl, getCompanyLogoProxyUrl } from "@/lib/utils";
@@ -30,8 +30,15 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onSave, isSaved = false, 
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
-              {job.company.logo || job.company.id ? (
+            <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 p-1">
+              {job.isExternal ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src="/wegrow-logo.png"
+                  alt="WeGrow Jobz"
+                  className="w-full h-full object-contain"
+                />
+              ) : job.company.logo || job.company.id ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={getCompanyLogoUrl(job.company, job.company.id)}
@@ -59,8 +66,13 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onSave, isSaved = false, 
               <h4 className="font-bold text-slate-900 group-hover:text-[#0756A8] transition-colors line-clamp-1 text-base">
                 <Link href={`${basePath}/${job.id}`}>{job.title}</Link>
               </h4>
-              <p className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+              <p className="text-xs text-slate-500 font-medium flex items-center gap-1.5 flex-wrap">
                 <span>{job.company.name}</span>
+                {job.isExternal && (
+                  <span className="inline-flex items-center gap-0.5 bg-orange-50 text-[#FF6B00] text-[10px] font-bold px-2 py-0.5 rounded-full border border-orange-200">
+                    Official External ↗
+                  </span>
+                )}
                 {job.hasApplied && (
                   <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-emerald-200">
                     Applied ✓
@@ -135,7 +147,17 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onSave, isSaved = false, 
               View Details
             </Button>
           </Link>
-          {job.hasApplied ? (
+          {job.isExternal && job.externalApplyUrl ? (
+            <a
+              href={job.externalApplyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 bg-[#FF6B00] hover:bg-[#E05E00] text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition-colors cursor-pointer"
+            >
+              Apply on Official Site
+              <ExternalLink className="w-3.5 h-3.5 ml-0.5" />
+            </a>
+          ) : job.hasApplied ? (
             <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-emerald-200">
               Applied ✓
             </span>

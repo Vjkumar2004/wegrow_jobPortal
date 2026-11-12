@@ -319,7 +319,13 @@ export default function StudentJobDetailsClient({
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl border border-[#EEF1F7] bg-white p-1 flex items-center justify-center shrink-0 shadow-2xs">
-              {job.company.logo || job.company.id ? (
+              {job.isExternal ? (
+                <img
+                  src="/wegrow-logo.png"
+                  alt="WeGrow Jobz"
+                  className="w-full h-full object-contain"
+                />
+              ) : job.company.logo || job.company.id ? (
                 <img
                   src={getCompanyLogoUrl(job.company, job.company.id)}
                   alt={job.company.name}
@@ -362,7 +368,17 @@ export default function StudentJobDetailsClient({
               <Bookmark className={`w-4 h-4 ${isSaved ? "fill-white" : ""}`} />
             </button>
 
-            {isApplied ? (
+            {job.isExternal && job.externalApplyUrl ? (
+              <a
+                href={job.externalApplyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs sm:text-sm font-bold px-4 sm:px-5 py-2.5 rounded-xl transition-all shadow-[0_4px_14px_rgba(255,107,0,0.25)] hover:shadow-[0_6px_20px_rgba(255,107,0,0.35)] bg-gradient-to-r from-[#FF6B00] to-[#FF8533] text-white active:scale-95 cursor-pointer flex items-center gap-1.5"
+              >
+                <span>Apply on Official Site</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            ) : isApplied ? (
               <button
                 disabled
                 className="text-xs sm:text-sm font-bold px-4 sm:px-5 py-2.5 rounded-xl bg-[#E8F8EF] text-[#22B573] border border-[#C6F0D8] cursor-not-allowed shadow-none flex items-center gap-1.5"
@@ -415,7 +431,13 @@ export default function StudentJobDetailsClient({
           <div className="relative z-10 flex items-start gap-4 sm:gap-5 min-w-0">
             {/* Company Logo Tile */}
             <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-[#EEF1F7] bg-white p-2 flex items-center justify-center shrink-0 shadow-sm ring-1 ring-slate-100">
-              {job.company.logo || job.company.id ? (
+              {job.isExternal ? (
+                <img
+                  src="/wegrow-logo.png"
+                  alt="WeGrow Jobz"
+                  className="w-full h-full object-contain"
+                />
+              ) : job.company.logo || job.company.id ? (
                 <img
                   src={getCompanyLogoUrl(job.company, job.company.id)}
                   alt={job.company.name}
@@ -450,11 +472,16 @@ export default function StudentJobDetailsClient({
               </h1>
 
               {/* 2. Company Name */}
-              <div className="flex items-center gap-1.5 text-sm sm:text-[15px] font-bold text-[#1E5BE0]">
+              <div className="flex flex-wrap items-center gap-1.5 text-sm sm:text-[15px] font-bold text-[#1E5BE0]">
                 <a href="#company" className="hover:underline flex items-center gap-1.5">
                   <span>{job.company.name}</span>
                   <CheckCircle2 className="w-4 h-4 text-[#22B573] shrink-0" />
                 </a>
+                {job.isExternal && (
+                  <span className="inline-flex items-center gap-0.5 bg-orange-50 text-[#FF6B00] text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-orange-200">
+                    Official External ↗
+                  </span>
+                )}
               </div>
 
               {/* 3. City / Location */}
@@ -508,9 +535,29 @@ export default function StudentJobDetailsClient({
               )}
             </div>
 
+            {/* External Opportunity Notice */}
+            {job.isExternal && (
+              <div className="flex items-center gap-3 p-3.5 rounded-xl bg-orange-50/80 border border-orange-200/80 text-[#9A3412] text-xs">
+                <AlertCircle className="w-4 h-4 shrink-0 text-[#FF6B00]" />
+                <p>
+                  <strong>Official External Application:</strong> WeGrow Jobz connects you directly to this verified partner opportunity. Clicking apply will open the company&apos;s official careers portal.
+                </p>
+              </div>
+            )}
+
             {/* Action Buttons Row */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              {isApplied ? (
+              {job.isExternal && job.externalApplyUrl ? (
+                <a
+                  href={job.externalApplyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-11 px-7 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-2 shadow-[0_4px_18px_rgba(255,107,0,0.3)] hover:shadow-[0_8px_25px_rgba(255,107,0,0.4)] bg-gradient-to-r from-[#FF6B00] via-[#FF7A1A] to-[#FF8533] text-white hover:opacity-95 active:scale-98"
+                >
+                  <span>Apply on Official Site</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              ) : isApplied ? (
                 <button
                   disabled
                   className="h-11 px-6 rounded-xl text-xs sm:text-sm font-bold bg-[#E8F8EF] text-[#22B573] border border-[#C6F0D8] cursor-not-allowed shadow-none flex items-center justify-center gap-2 select-none"
@@ -874,7 +921,13 @@ export default function StudentJobDetailsClient({
             >
               <div className="flex items-center gap-3.5 pb-4 border-b border-[#EEF1F7]">
                 <div className="w-14 h-14 rounded-xl border border-[#EEF1F7] bg-white p-2 flex items-center justify-center shrink-0 shadow-2xs">
-                  {job.company.logo || job.company.id ? (
+                  {job.isExternal ? (
+                    <img
+                      src="/wegrow-logo.png"
+                      alt="WeGrow Jobz"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : job.company.logo || job.company.id ? (
                     <img
                       src={getCompanyLogoUrl(job.company, job.company.id)}
                       alt={job.company.name}
@@ -1287,7 +1340,17 @@ export default function StudentJobDetailsClient({
           <span className="text-[10px] text-[#8E9AAC] block uppercase tracking-wider font-semibold">Compensation</span>
           <span className="text-[13px] font-bold text-[#FF6B00] block">{formattedSalary}</span>
         </div>
-        {isApplied ? (
+        {job.isExternal && job.externalApplyUrl ? (
+          <a
+            href={job.externalApplyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 max-w-[240px] h-11 rounded-xl text-xs font-bold bg-gradient-to-r from-[#FF6B00] to-[#FF8533] text-white flex items-center justify-center gap-1.5 shadow-md active:scale-95 cursor-pointer"
+          >
+            <span>Apply on Official Site</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        ) : isApplied ? (
           <button
             disabled
             className="flex-1 max-w-[220px] h-11 rounded-xl text-xs font-bold bg-[#E8F8EF] text-[#22B573] border border-[#C6F0D8] flex items-center justify-center gap-1.5 cursor-not-allowed shadow-none"

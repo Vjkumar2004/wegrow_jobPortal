@@ -104,6 +104,8 @@ export interface BackendPublicJob {
   benefits: string[];
   deadline?: string | null;
   status: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED";
+  isExternal?: boolean;
+  externalApplyUrl?: string | null;
   viewsCount: number;
   publishedAt?: string | null;
   createdAt: string;

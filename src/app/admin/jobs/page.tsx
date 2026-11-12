@@ -14,6 +14,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  Plus,
+  ExternalLink,
+  Trash2,
+  X,
+  AlertCircle,
+  Building2,
+  Globe,
+  Check,
 } from "lucide-react";
 import { getCompanyLogoUrl } from "@/lib/utils";
 
@@ -33,9 +41,129 @@ export default function AdminJobsPage() {
   });
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
+  // External Job Modal State
+  const [isExternalModalOpen, setIsExternalModalOpen] = useState(false);
+  const [isSubmittingExternal, setIsSubmittingExternal] = useState(false);
+  const [externalForm, setExternalForm] = useState({
+    title: "",
+    companyName: "",
+    externalApplyUrl: "",
+    location: "Bengaluru, Karnataka",
+    employmentType: "FULL_TIME",
+    workMode: "ON_SITE",
+    minExperience: 0,
+    maxExperience: 2,
+    salaryMin: "",
+    salaryMax: "",
+    isSalaryDisclosed: true,
+    description: "",
+    responsibilities: "",
+    requirements: "",
+    skills: "",
+    deadline: "",
+    status: "PUBLISHED",
+  });
+
   const showToast = (message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
+  };
+
+  const handleCreateExternalJob = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!externalForm.title.trim()) {
+      showToast("Job title is required", "error");
+      return;
+    }
+    if (!externalForm.companyName.trim()) {
+      showToast("Company name is required", "error");
+      return;
+    }
+    if (!externalForm.externalApplyUrl.trim()) {
+      showToast("Official application link is required", "error");
+      return;
+    }
+    if (!externalForm.description.trim()) {
+      showToast("Job description is required", "error");
+      return;
+    }
+
+    try {
+      setIsSubmittingExternal(true);
+      const skillsArray = externalForm.skills
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const payload = {
+        title: externalForm.title.trim(),
+        companyName: externalForm.companyName.trim(),
+        externalApplyUrl: externalForm.externalApplyUrl.trim(),
+        location: externalForm.location.trim(),
+        employmentType: externalForm.employmentType,
+        workMode: externalForm.workMode,
+        minExperience: Number(externalForm.minExperience) || 0,
+        maxExperience: String(externalForm.maxExperience) !== "" ? Number(externalForm.maxExperience) : undefined,
+        salaryMin: externalForm.salaryMin !== "" ? Number(externalForm.salaryMin) : undefined,
+        salaryMax: externalForm.salaryMax !== "" ? Number(externalForm.salaryMax) : undefined,
+        isSalaryDisclosed: externalForm.isSalaryDisclosed,
+        description: externalForm.description.trim(),
+        responsibilities: externalForm.responsibilities.trim() || undefined,
+        requirements: externalForm.requirements.trim() || undefined,
+        skills: skillsArray,
+        deadline: externalForm.deadline || undefined,
+        status: externalForm.status,
+      };
+
+      const res = await adminService.createExternalJob(payload);
+      if (res.success) {
+        showToast("External job posted successfully with WeGrow Jobz logo branding!");
+        setIsExternalModalOpen(false);
+        setExternalForm({
+          title: "",
+          companyName: "",
+          externalApplyUrl: "",
+          location: "Bengaluru, Karnataka",
+          employmentType: "FULL_TIME",
+          workMode: "ON_SITE",
+          minExperience: 0,
+          maxExperience: 2,
+          salaryMin: "",
+          salaryMax: "",
+          isSalaryDisclosed: true,
+          description: "",
+          responsibilities: "",
+          requirements: "",
+          skills: "",
+          deadline: "",
+          status: "PUBLISHED",
+        });
+        fetchJobs(1);
+        refreshStats();
+      }
+    } catch (err: any) {
+      showToast(err.message || "Failed to post external job", "error");
+    } finally {
+      setIsSubmittingExternal(false);
+    }
+  };
+
+  const handleDeleteJob = async (jobId: string, jobTitle: string) => {
+    if (!window.confirm(`Are you sure you want to permanently delete the job post "${jobTitle}"?`)) {
+      return;
+    }
+    try {
+      const ok = await adminService.deleteJob(jobId);
+      if (ok) {
+        setJobs((prev) => prev.filter((j) => j.id !== jobId));
+        refreshStats();
+        showToast("Job post deleted successfully.");
+      } else {
+        showToast("Failed to delete job post.", "error");
+      }
+    } catch {
+      showToast("Error deleting job post.", "error");
+    }
   };
 
   const refreshStats = async () => {
@@ -86,6 +214,12 @@ export default function AdminJobsPage() {
 
   useEffect(() => {
     refreshStats();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("create") === "external" || params.get("action") === "new") {
+        setIsExternalModalOpen(true);
+      }
+    }
   }, []);
 
   // Debounced search
@@ -154,26 +288,36 @@ export default function AdminJobsPage() {
             </p>
           </div>
 
-          <div className="flex items-center justify-around sm:justify-start gap-3 bg-white rounded-xl p-3 border border-[#EEF1F7] shadow-sm w-full sm:w-auto shrink-0">
-            <div className="text-center px-3">
-              <div className="text-lg font-bold text-[#0B1F4B] leading-none">
-                {stats.totalOpenings || totalJobs}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto shrink-0">
+            <button
+              onClick={() => setIsExternalModalOpen(true)}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#E05E00] hover:from-[#E05E00] hover:to-[#C95400] text-white text-xs sm:text-sm font-bold shadow-md shadow-orange-500/20 active:scale-98 transition-all cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>Post External Job</span>
+            </button>
+
+            <div className="flex items-center justify-around sm:justify-start gap-3 bg-white rounded-xl p-3 border border-[#EEF1F7] shadow-sm w-full sm:w-auto shrink-0">
+              <div className="text-center px-3">
+                <div className="text-lg font-bold text-[#0B1F4B] leading-none">
+                  {stats.totalOpenings || totalJobs}
+                </div>
+                <div className="text-[11px] text-[#6B7694] mt-1">Total Openings</div>
               </div>
-              <div className="text-[11px] text-[#6B7694] mt-1">Total Openings</div>
-            </div>
-            <div className="h-8 w-[1px] bg-slate-200" />
-            <div className="text-center px-3">
-              <div className="text-lg font-bold text-[#22B573] leading-none">
-                {stats.livePublished}
+              <div className="h-8 w-[1px] bg-slate-200" />
+              <div className="text-center px-3">
+                <div className="text-lg font-bold text-[#22B573] leading-none">
+                  {stats.livePublished}
+                </div>
+                <div className="text-[11px] text-[#6B7694] mt-1">Live Published</div>
               </div>
-              <div className="text-[11px] text-[#6B7694] mt-1">Live Published</div>
-            </div>
-            <div className="h-8 w-[1px] bg-slate-200" />
-            <div className="text-center px-3">
-              <div className="text-lg font-bold text-[#0756A8] leading-none">
-                {stats.totalApplicants}
+              <div className="h-8 w-[1px] bg-slate-200" />
+              <div className="text-center px-3">
+                <div className="text-lg font-bold text-[#0756A8] leading-none">
+                  {stats.totalApplicants}
+                </div>
+                <div className="text-[11px] text-[#6B7694] mt-1">Total Applicants</div>
               </div>
-              <div className="text-[11px] text-[#6B7694] mt-1">Total Applicants</div>
             </div>
           </div>
         </div>
@@ -255,9 +399,16 @@ export default function AdminJobsPage() {
                   <tr key={job.id} className="hover:bg-slate-50/70 transition-colors">
                     {/* Job Title */}
                     <td className="px-5 py-4">
-                      <p className="font-semibold text-[#0B1F4B] text-sm leading-snug">
-                        {job.title}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-[#0B1F4B] text-sm leading-snug">
+                          {job.title}
+                        </p>
+                        {job.isExternal && (
+                          <span className="bg-orange-100 text-[#FF6B00] border border-orange-200 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
+                            External ↗
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2 text-[11px] text-[#6B7694] mt-1">
                         <span className="flex items-center gap-1">
                           <MapPin className="w-3 h-3" /> {job.location}
@@ -272,8 +423,15 @@ export default function AdminJobsPage() {
                     {/* Company */}
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0756A8] font-bold text-xs flex items-center justify-center shrink-0 border border-blue-100 overflow-hidden">
-                          {job.company.id ? (
+                        <div className="w-8 h-8 rounded-lg bg-white text-[#0756A8] font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200 overflow-hidden p-0.5">
+                          {job.isExternal ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src="/wegrow-logo.png"
+                              alt="WeGrow Jobz"
+                              className="w-full h-full object-contain"
+                            />
+                          ) : job.company.id ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={getCompanyLogoUrl(job.company, job.company.id)}
@@ -288,7 +446,12 @@ export default function AdminJobsPage() {
                             job.company.name.substring(0, 2).toUpperCase()
                           )}
                         </div>
-                        <span className="font-medium text-[#0B1F4B]">{job.company.name}</span>
+                        <div className="min-w-0">
+                          <span className="font-medium text-[#0B1F4B] block truncate">{job.company.name}</span>
+                          {job.isExternal && (
+                            <span className="text-[10px] text-slate-400 block truncate">WeGrow Brand Logo</span>
+                          )}
+                        </div>
                       </div>
                     </td>
 
@@ -306,7 +469,11 @@ export default function AdminJobsPage() {
 
                     {/* Applicants */}
                     <td className="px-5 py-4 text-center font-bold text-[#0756A8]">
-                      {job.applicantsCount || 0}
+                      {job.isExternal ? (
+                        <span className="text-xs text-slate-400 font-normal">External Direct</span>
+                      ) : (
+                        job.applicantsCount || 0
+                      )}
                     </td>
 
                     {/* Status Pill */}
@@ -347,6 +514,24 @@ export default function AdminJobsPage() {
                         >
                           <Eye className="w-4 h-4" />
                         </Link>
+                        {job.externalApplyUrl && (
+                          <a
+                            href={job.externalApplyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#FF6B00] hover:bg-orange-50 transition inline-flex"
+                            title="Open Official Apply URL"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        )}
+                        <button
+                          onClick={() => handleDeleteJob(job.id, job.title)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex cursor-pointer"
+                          title="Delete Job Post"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -371,8 +556,15 @@ export default function AdminJobsPage() {
                   {/* Top: Company Logo + Title + Status */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0756A8] font-bold text-xs flex items-center justify-center shrink-0 border border-blue-100 overflow-hidden">
-                        {job.company.id ? (
+                      <div className="w-10 h-10 rounded-xl bg-white text-[#0756A8] font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200 overflow-hidden p-0.5">
+                        {job.isExternal ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src="/wegrow-logo.png"
+                            alt="WeGrow Jobz"
+                            className="w-full h-full object-contain"
+                          />
+                        ) : job.company.id ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={getCompanyLogoUrl(job.company, job.company.id)}
@@ -388,9 +580,16 @@ export default function AdminJobsPage() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="font-bold text-[#0B1F4B] text-[15px] leading-snug truncate">
-                          {job.title}
-                        </h4>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="font-bold text-[#0B1F4B] text-[15px] leading-snug truncate">
+                            {job.title}
+                          </h4>
+                          {job.isExternal && (
+                            <span className="bg-orange-100 text-[#FF6B00] border border-orange-200 text-[9px] font-bold px-1.5 py-0.2 rounded-full">
+                              External ↗
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-[#6B7694] truncate">{job.company.name}</p>
                       </div>
                     </div>
@@ -430,7 +629,9 @@ export default function AdminJobsPage() {
                   <div className="pt-2 border-t border-[#EEF1F7] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6B7694]">
                     <span>Posted {formatDate(job.postedDate)}</span>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#0756A8]">{job.applicantsCount || 0} Applicants</span>
+                      <span className="font-bold text-[#0756A8]">
+                        {job.isExternal ? "External" : `${job.applicantsCount || 0} Applicants`}
+                      </span>
                       <select
                         value={job.status}
                         onChange={(e) => handleStatusChange(job.id, e.target.value as any)}
@@ -448,6 +649,24 @@ export default function AdminJobsPage() {
                         <Eye className="w-3.5 h-3.5" />
                         <span>View</span>
                       </Link>
+                      {job.externalApplyUrl && (
+                        <a
+                          href={job.externalApplyUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1 rounded-lg text-slate-400 hover:text-[#FF6B00] hover:bg-orange-50 transition"
+                          title="Open URL"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <button
+                        onClick={() => handleDeleteJob(job.id, job.title)}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -503,6 +722,312 @@ export default function AdminJobsPage() {
             </div>
           )}
         </div>
+
+        {/* ============================================================== */}
+        {/* POST EXTERNAL JOB MODAL                                        */}
+        {/* ============================================================== */}
+        {isExternalModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
+            <div
+              className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-orange-50/50 via-white to-blue-50/30">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#FFF0E6] text-[#FF6B00] flex items-center justify-center shrink-0 border border-orange-200/60 shadow-xs">
+                    <ExternalLink className="w-5 h-5 stroke-[2.5]" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-[#0B1F4B]">
+                      Post External Job Opportunity
+                    </h3>
+                    <p className="text-xs text-[#6B7694]">
+                      External job posts display the <span className="font-semibold text-[#FF6B00]">WeGrow Jobz logo</span> and redirect candidates to the official careers site.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsExternalModalOpen(false)}
+                  className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Scrollable Form Body */}
+              <form onSubmit={handleCreateExternalJob} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs text-[#0B1F4B]">
+                {/* Branding Notice Alert */}
+                <div className="p-3.5 rounded-xl bg-orange-50 border border-orange-200 flex items-start gap-3">
+                  <AlertCircle className="w-4 h-4 text-[#FF6B00] shrink-0 mt-0.5" />
+                  <div className="space-y-1 text-[11px] leading-relaxed text-[#9A3412]">
+                    <p className="font-bold">Branding & Redirect Guarantee:</p>
+                    <p>
+                      This job will show the <strong>WeGrow Jobz</strong> logo across both the Student Web Portal and Student Mobile App. When a student clicks <strong>&quot;Apply on Official Site&quot;</strong>, they will be redirected to the official careers link specified below.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Grid 1: Title & Company Name */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">
+                      Job Designation / Title <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Associate Software Engineer"
+                      value={externalForm.title}
+                      onChange={(e) => setExternalForm({ ...externalForm, title: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none transition"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">
+                      Hiring Company Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Google, Amazon, Zoho, TCS"
+                      value={externalForm.companyName}
+                      onChange={(e) => setExternalForm({ ...externalForm, companyName: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none transition"
+                    />
+                  </div>
+                </div>
+
+                {/* Official Apply URL */}
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-700 flex items-center justify-between">
+                    <span>
+                      Official Application Link / Career URL <span className="text-rose-500">*</span>
+                    </span>
+                    <span className="text-[10px] text-[#6B7694] font-normal">Candidate redirection destination</span>
+                  </label>
+                  <div className="relative">
+                    <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="url"
+                      required
+                      placeholder="https://careers.company.com/job/12345"
+                      value={externalForm.externalApplyUrl}
+                      onChange={(e) => setExternalForm({ ...externalForm, externalApplyUrl: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl pl-10 pr-3.5 py-2.5 text-xs outline-none transition"
+                    />
+                  </div>
+                </div>
+
+                {/* Grid 2: Location & Work Mode */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">
+                      Location <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Bengaluru, Karnataka or Pan India"
+                      value={externalForm.location}
+                      onChange={(e) => setExternalForm({ ...externalForm, location: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none transition"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Work Mode</label>
+                    <select
+                      value={externalForm.workMode}
+                      onChange={(e) => setExternalForm({ ...externalForm, workMode: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3 py-2.5 text-xs outline-none cursor-pointer"
+                    >
+                      <option value="ON_SITE">On-site</option>
+                      <option value="HYBRID">Hybrid</option>
+                      <option value="REMOTE">Remote</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Grid 3: Employment Type & Experience Range */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Employment Type</label>
+                    <select
+                      value={externalForm.employmentType}
+                      onChange={(e) => setExternalForm({ ...externalForm, employmentType: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3 py-2.5 text-xs outline-none cursor-pointer"
+                    >
+                      <option value="FULL_TIME">Full Time</option>
+                      <option value="INTERNSHIP">Internship</option>
+                      <option value="PART_TIME">Part Time</option>
+                      <option value="CONTRACT">Contract</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Min Experience (Yrs)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={externalForm.minExperience}
+                      onChange={(e) => setExternalForm({ ...externalForm, minExperience: Number(e.target.value) })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Max Experience (Yrs)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={externalForm.maxExperience}
+                      onChange={(e) => setExternalForm({ ...externalForm, maxExperience: Number(e.target.value) })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Grid 4: Salary Min & Max */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Min Salary (₹/yr)</label>
+                    <input
+                      type="number"
+                      placeholder="e.g. 400000"
+                      value={externalForm.salaryMin}
+                      onChange={(e) => setExternalForm({ ...externalForm, salaryMin: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Max Salary (₹/yr)</label>
+                    <input
+                      type="number"
+                      placeholder="e.g. 700000"
+                      value={externalForm.salaryMax}
+                      onChange={(e) => setExternalForm({ ...externalForm, salaryMax: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Skills Tags */}
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-700 block">
+                    Key Required Skills (Comma Separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="React, TypeScript, Node.js, Python, SQL"
+                    value={externalForm.skills}
+                    onChange={(e) => setExternalForm({ ...externalForm, skills: e.target.value })}
+                    className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
+                  />
+                </div>
+
+                {/* Grid 5: Deadline & Publishing Status */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Application Deadline (Optional)</label>
+                    <input
+                      type="date"
+                      value={externalForm.deadline}
+                      onChange={(e) => setExternalForm({ ...externalForm, deadline: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2 text-xs outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Publishing Status</label>
+                    <select
+                      value={externalForm.status}
+                      onChange={(e) => setExternalForm({ ...externalForm, status: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3 py-2 text-xs outline-none cursor-pointer"
+                    >
+                      <option value="PUBLISHED">Publish Immediately</option>
+                      <option value="DRAFT">Save as Draft</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Job Description */}
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-700 block">
+                    Job Overview / Description <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    placeholder="Provide overview of the role, team, and company culture..."
+                    value={externalForm.description}
+                    onChange={(e) => setExternalForm({ ...externalForm, description: e.target.value })}
+                    className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl p-3 text-xs outline-none leading-relaxed"
+                  />
+                </div>
+
+                {/* Responsibilities */}
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-700 block">
+                    Key Responsibilities (One per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Build and deploy features&#10;Collaborate with product and design&#10;Write clean unit tests"
+                    value={externalForm.responsibilities}
+                    onChange={(e) => setExternalForm({ ...externalForm, responsibilities: e.target.value })}
+                    className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl p-3 text-xs outline-none leading-relaxed"
+                  />
+                </div>
+
+                {/* Requirements */}
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-700 block">
+                    Requirements & Eligibility (One per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="B.Tech / B.E in CS / IT or relevant branch&#10;Good foundation in Data Structures&#10;Strong communication skills"
+                    value={externalForm.requirements}
+                    onChange={(e) => setExternalForm({ ...externalForm, requirements: e.target.value })}
+                    className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl p-3 text-xs outline-none leading-relaxed"
+                  />
+                </div>
+
+                {/* Modal Footer */}
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsExternalModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingExternal}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#E05E00] hover:from-[#E05E00] hover:to-[#C95400] text-white font-bold text-xs shadow-md shadow-orange-500/20 active:scale-98 transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isSubmittingExternal ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Posting External Job...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-4 h-4 stroke-[3]" />
+                        <span>Post External Job</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     </AdminLayout>
   );

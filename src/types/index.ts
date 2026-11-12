@@ -56,6 +56,8 @@ export interface Job {
   applicantsCount?: number;
   hasApplied?: boolean;
   applicationId?: string;
+  isExternal?: boolean;
+  externalApplyUrl?: string;
 }
 
 export interface Application {
@@ -324,6 +326,8 @@ export interface StudentBrowseJobItem {
   isBookmarked?: boolean;
   hasApplied?: boolean;
   applicationId?: string;
+  isExternal?: boolean;
+  externalApplyUrl?: string;
 }
 
 export interface TopCompanyHiring {

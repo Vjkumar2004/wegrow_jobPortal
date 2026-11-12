@@ -352,6 +352,34 @@ export const adminService = {
   },
 
   /**
+   * POST /api/v1/admin/jobs/external
+   */
+  async createExternalJob(jobData: any): Promise<{ success: boolean; message: string; job?: Job }> {
+    try {
+      const response = await apiClient.post("/admin/jobs/external", jobData);
+      return {
+        success: true,
+        message: response.data?.message || "External job posted successfully",
+        job: response.data?.data?.job,
+      };
+    } catch (err: any) {
+      throw new Error(err.response?.data?.message || err.message || "Failed to post external job");
+    }
+  },
+
+  /**
+   * DELETE /api/v1/admin/jobs/:jobId
+   */
+  async deleteJob(jobId: string): Promise<boolean> {
+    try {
+      await apiClient.delete(`/admin/jobs/${jobId}`);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  /**
    * GET /api/v1/admin/applications (Paginated, default limit: 10)
    */
   async getApplications(params?: { page?: number; limit?: number; status?: string; search?: string }): Promise<PaginatedResult<Application>> {

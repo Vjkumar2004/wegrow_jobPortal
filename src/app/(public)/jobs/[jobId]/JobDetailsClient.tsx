@@ -20,7 +20,8 @@ import {
   CheckCircle,
   Globe,
   ArrowLeft,
-  Users
+  Users,
+  ExternalLink,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { applicationsService } from "@/services/applications.service";
@@ -49,6 +50,10 @@ export default function JobDetailsClient({ job }: { job: Job }) {
   }, [job.id, router]);
 
   const handleApplyClick = () => {
+    if (job.isExternal && job.externalApplyUrl) {
+      window.open(job.externalApplyUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
     const user = authService.getCurrentUser();
     if (!user || user.role !== "STUDENT") {
       router.push(`/student/login?redirect=/student/jobs/${job.id}`);
@@ -92,8 +97,15 @@ export default function JobDetailsClient({ job }: { job: Job }) {
           <div className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
-                  {job.company.logo || job.company.id ? (
+                <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 p-1.5 shadow-sm">
+                  {job.isExternal ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src="/wegrow-logo.png"
+                      alt="WeGrow Jobz"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : job.company.logo || job.company.id ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={getCompanyLogoUrl(job.company, job.company.id)}
@@ -120,7 +132,14 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                   <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                     {job.title}
                   </h1>
-                  <p className="text-sm font-semibold text-[#0756A8] mt-0.5">{job.company.name}</p>
+                  <p className="text-sm font-semibold text-[#0756A8] mt-0.5 flex items-center gap-2">
+                    <span>{job.company.name}</span>
+                    {job.isExternal && (
+                      <span className="inline-flex items-center gap-0.5 bg-orange-50 text-[#FF6B00] text-[10px] font-bold px-2 py-0.5 rounded-full border border-orange-200">
+                        Official External Opening ↗
+                      </span>
+                    )}
+                  </p>
                 </div>
               </div>
 
@@ -137,7 +156,17 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                 >
                   <Bookmark className={`w-5 h-5 ${isSaved ? "fill-current" : ""}`} />
                 </button>
-                {applied ? (
+                {job.isExternal && job.externalApplyUrl ? (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={handleApplyClick}
+                    className="font-bold px-6 bg-[#FF6B00] hover:bg-[#E05E00] text-white flex items-center gap-1.5"
+                  >
+                    <span>Apply on Official Site</span>
+                    <ExternalLink className="w-4 h-4" />
+                  </Button>
+                ) : applied ? (
                   <Button
                     variant="outline"
                     size="md"
@@ -292,7 +321,17 @@ export default function JobDetailsClient({ job }: { job: Job }) {
             </div>
 
             <div className="pt-3">
-              {applied ? (
+              {job.isExternal && job.externalApplyUrl ? (
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={handleApplyClick}
+                  className="w-full font-bold shadow-md bg-[#FF6B00] hover:bg-[#E05E00] text-white flex items-center justify-center gap-2"
+                >
+                  <span>Apply on Official Site</span>
+                  <ExternalLink className="w-4 h-4" />
+                </Button>
+              ) : applied ? (
                 <Button
                   variant="secondary"
                   size="md"

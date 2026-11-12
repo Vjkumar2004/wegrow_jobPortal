@@ -15,6 +15,7 @@ import {
   Sparkles,
   Activity,
   AlertCircle,
+  Plus,
 } from "lucide-react";
 import {
   PieChart,
@@ -132,32 +133,38 @@ export default function AdminDashboardClient() {
             </p>
           </div>
 
-          {/* Quick Pending Alert / Banner Badge */}
-          {pendingCompanies.length > 0 ? (
+          {/* Action buttons & KYC status */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             <Link
-              href="/admin/hr-management"
-              className="bg-white rounded-[12px] p-2.5 sm:p-4 border border-amber-200/80 shadow-sm flex items-center gap-2.5 sm:gap-3 shrink-0 hover:bg-amber-50/50 transition"
+              href="/admin/jobs?create=external"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#E05E00] hover:from-[#E05E00] hover:to-[#C95400] text-white text-xs sm:text-sm font-bold shadow-md shadow-orange-500/20 active:scale-98 transition-all shrink-0 cursor-pointer"
             >
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-100 text-[#FF6B00] flex items-center justify-center shrink-0">
-                <AlertCircle className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#FF6B00]" />
-              </div>
-              <div>
-                <div className="text-[12px] sm:text-[13px] font-bold text-[#0B1F4B]">
-                  {pendingCompanies.length} Corporate Partners
-                </div>
-                <div className="text-[10px] sm:text-[11px] text-[#6B7694]">Pending KYC Approval →</div>
-              </div>
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>+ Post External Job</span>
             </Link>
-          ) : (
-            <div className="bg-white rounded-[12px] p-2.5 sm:p-4 border border-[#EEF1F7] shadow-sm max-w-sm flex items-start gap-2.5 sm:gap-3 shrink-0">
-              <span className="text-[#22B573] text-xl sm:text-2xl font-black leading-none shrink-0">
-                ✓
-              </span>
-              <p className="text-[11px] sm:text-[13px] text-[#0B1F4B] font-medium leading-snug">
-                All employer verification requests are currently up to date.
-              </p>
-            </div>
-          )}
+
+            {pendingCompanies.length > 0 ? (
+              <Link
+                href="/admin/hr-management"
+                className="bg-white rounded-[12px] p-2 sm:p-2.5 border border-amber-200/80 shadow-sm flex items-center gap-2 shrink-0 hover:bg-amber-50/50 transition"
+              >
+                <div className="w-8 h-8 rounded-lg bg-amber-100 text-[#FF6B00] flex items-center justify-center shrink-0">
+                  <AlertCircle className="w-4 h-4 text-[#FF6B00]" />
+                </div>
+                <div>
+                  <div className="text-[12px] font-bold text-[#0B1F4B]">
+                    {pendingCompanies.length} Partners
+                  </div>
+                  <div className="text-[10px] text-[#6B7694]">Pending KYC →</div>
+                </div>
+              </Link>
+            ) : (
+              <div className="bg-white rounded-[12px] p-2 sm:p-2.5 border border-[#EEF1F7] shadow-sm flex items-center gap-2 shrink-0">
+                <span className="text-[#22B573] text-lg font-black leading-none shrink-0">✓</span>
+                <span className="text-[11px] text-[#0B1F4B] font-medium">KYC Up to Date</span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* 2. Four Stat Cards in a row (Matching Student Dashboard aesthetic) */}
@@ -195,8 +202,11 @@ export default function AdminDashboardClient() {
           </div>
 
           {/* Card 3: Active Jobs (Emerald) */}
-          <div className="bg-white rounded-2xl p-2.5 sm:p-4 lg:p-5 border border-[#EEF1F7] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs flex items-center gap-2.5 sm:gap-4 bg-gradient-to-br from-emerald-50/40 to-white">
-            <div className="w-9 h-9 sm:w-[50px] sm:h-[50px] rounded-xl sm:rounded-2xl bg-[#E8F8F1] text-[#22B573] flex items-center justify-center shrink-0">
+          <Link
+            href="/admin/jobs"
+            className="bg-white rounded-2xl p-2.5 sm:p-4 lg:p-5 border border-[#EEF1F7] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex items-center gap-2.5 sm:gap-4 bg-gradient-to-br from-emerald-50/40 to-white cursor-pointer group"
+          >
+            <div className="w-9 h-9 sm:w-[50px] sm:h-[50px] rounded-xl sm:rounded-2xl bg-[#E8F8F1] text-[#22B573] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <Briefcase className="w-4.5 h-4.5 sm:w-6 sm:h-6" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
@@ -205,10 +215,10 @@ export default function AdminDashboardClient() {
               </div>
               <div className="text-[10px] sm:text-[13px] text-[#6B7694] mt-0.5 sm:mt-1 font-medium truncate">Live Jobs</div>
               <div className="text-[9px] sm:text-[11px] font-semibold text-[#22B573] flex items-center gap-1 mt-0.5 truncate">
-                <span>Active Listings</span>
+                <span>Manage & Post Jobs →</span>
               </div>
             </div>
-          </div>
+          </Link>
 
           {/* Card 4: Placements Rolled (Purple) */}
           <div className="bg-white rounded-2xl p-2.5 sm:p-4 lg:p-5 border border-[#EEF1F7] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs flex items-center gap-2.5 sm:gap-4 bg-gradient-to-br from-purple-50/40 to-white">
