@@ -9,6 +9,7 @@ import ForEmployersSection from "./ForEmployersSection";
 import RecruitmentPackagesSection from "./RecruitmentPackagesSection";
 import MobileAppSection from "./MobileAppSection";
 import TopCompaniesHiringSection from "./TopCompaniesHiringSection";
+import HighPriorityJobMarquee from "./HighPriorityJobMarquee";
 
 
 /* ═══════════════════════════════════════════════════════
@@ -531,6 +532,8 @@ export default function HeroPage() {
       `}</style>
 
       <div className="hero-page">
+        {/* High Priority Clickable Jobs Marquee */}
+        <HighPriorityJobMarquee />
 
 
 
