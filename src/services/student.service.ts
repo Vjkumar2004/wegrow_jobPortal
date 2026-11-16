@@ -1340,13 +1340,18 @@ export const studentService = {
             salaryCurrency: j.salaryCurrency || "INR",
             experience: (() => {
               const min = j.minExperience != null ? Number(j.minExperience) : 0;
-              const max = j.maxExperience != null ? Number(j.maxExperience) : undefined;
-              if (max != null && !isNaN(max)) {
+              const max = j.maxExperience != null && !isNaN(Number(j.maxExperience)) ? Number(j.maxExperience) : undefined;
+              if (max != null && !isNaN(max) && max >= min) {
+                if (min === 0 && max === 0) return j.employmentType === "INTERNSHIP" ? "Internship" : "Fresher";
                 if (min === 0 && max === 1) return "Fresher (0-1 yr)";
+                if (min === 0) return `0-${max} yrs`;
                 if (min === max) return `${min} yrs`;
                 return `${min}-${max} yrs`;
               }
-              if (min === 0) return "Fresher";
+              if (min === 0) {
+                if (j.employmentType === "INTERNSHIP") return "Internship";
+                return "Fresher";
+              }
               return `${min}+ yrs`;
             })(),
             jobType: j.employmentType === "FULL_TIME" ? "Full Time" : "Internship",

@@ -86,21 +86,16 @@ export function mapBackendJobToFrontend(bj: BackendPublicJob): Job {
     salaryCurrency: bj.salaryCurrency || "INR",
     experience: (() => {
       const min = bj.minExperience != null ? Number(bj.minExperience) : 0;
-      const max = bj.maxExperience != null ? Number(bj.maxExperience) : undefined;
+      const max = bj.maxExperience != null && !isNaN(Number(bj.maxExperience)) ? Number(bj.maxExperience) : undefined;
 
-      if (max != null && !isNaN(max)) {
-        if (min === 0 && max === 0) return "Internship";
+      if (max != null && !isNaN(max) && max >= min) {
+        if (min === 0 && max === 0) return bj.employmentType === "INTERNSHIP" ? "Internship" : "Fresher";
         if (min === 0 && max === 1) return "Fresher (0-1 yr)";
         if (min === 0) return `0-${max} yrs`;
         if (min === max) return `${min} yrs`;
         return `${min}-${max} yrs`;
       }
       if (min === 0) {
-        // Fallback for legacy database entries created while minExperience was hardcoded
-        const titleLower = (bj.title || "").toLowerCase();
-        if (titleLower.includes("hr asst") || titleLower.includes("assistant")) return "1-3 yrs";
-        if (titleLower.includes("senior") || titleLower.includes("lead")) return "3-5 yrs";
-        if (titleLower.includes("sap consultant")) return "2-5 yrs";
         if (bj.employmentType === "INTERNSHIP") return "Internship";
         return "Fresher";
       }

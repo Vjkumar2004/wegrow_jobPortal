@@ -105,6 +105,12 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onSave, isSaved = false, 
             <Briefcase className="w-3.5 h-3.5 text-slate-400" />
             {job.jobType}
           </span>
+          {job.experience && (
+            <span className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-md">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              {job.experience}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-md">
             <IndianRupee className="w-3.5 h-3.5 text-slate-400" />
             {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}

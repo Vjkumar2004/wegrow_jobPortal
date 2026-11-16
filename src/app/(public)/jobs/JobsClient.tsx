@@ -555,6 +555,12 @@ export default function JobsClient({
                         <Briefcase className="w-3.5 h-3.5 text-slate-400" />
                         <span>{job.jobType}</span>
                       </span>
+                      {job.experience && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{job.experience}</span>
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#014E9C] font-semibold border border-blue-100">
                         <span>{job.workMode}</span>
                       </span>

@@ -168,7 +168,13 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                     className="font-bold px-6 bg-[#FF6B00] hover:bg-[#E05E00] text-white flex items-center gap-1.5"
                   >
                     {!currentUser && <Lock className="w-4 h-4" />}
-                    <span>{currentUser ? "Apply on Official Site" : "Login to Apply"}</span>
+                    <span>
+                      {currentUser
+                        ? job.externalApplyUrl.startsWith("mailto:")
+                          ? "Apply via Email"
+                          : "Apply on Official Site"
+                        : "Login to Apply"}
+                    </span>
                     <ExternalLink className="w-4 h-4" />
                   </Button>
                 ) : applied ? (
@@ -335,7 +341,13 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                   className="w-full font-bold shadow-md bg-[#FF6B00] hover:bg-[#E05E00] text-white flex items-center justify-center gap-2"
                 >
                   {!currentUser && <Lock className="w-4 h-4" />}
-                  <span>{currentUser ? "Apply on Official Site" : "Login to Apply"}</span>
+                  <span>
+                    {currentUser
+                      ? job.externalApplyUrl.startsWith("mailto:")
+                        ? "Apply via Email"
+                        : "Apply on Official Site"
+                      : "Login to Apply"}
+                  </span>
                   <ExternalLink className="w-4 h-4" />
                 </Button>
               ) : applied ? (

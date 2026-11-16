@@ -51,8 +51,9 @@ export default function AdminJobsPage() {
     location: "Bengaluru, Karnataka",
     employmentType: "FULL_TIME",
     workMode: "ON_SITE",
-    minExperience: 0,
-    maxExperience: 2,
+    openings: "1",
+    minExperience: "0",
+    maxExperience: "2",
     salaryMin: "",
     salaryMax: "",
     isSalaryDisclosed: true,
@@ -80,7 +81,7 @@ export default function AdminJobsPage() {
       return;
     }
     if (!externalForm.externalApplyUrl.trim()) {
-      showToast("Official application link is required", "error");
+      showToast("Official application link or HR email is required", "error");
       return;
     }
     if (!externalForm.description.trim()) {
@@ -95,15 +96,33 @@ export default function AdminJobsPage() {
         .map((s) => s.trim())
         .filter(Boolean);
 
+      // Normalize application URL or HR email
+      const rawTarget = externalForm.externalApplyUrl.trim();
+      let normalizedApplyUrl = rawTarget;
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawTarget) || rawTarget.toLowerCase().startsWith("mailto:");
+      if (isEmail) {
+        normalizedApplyUrl = rawTarget.toLowerCase().startsWith("mailto:") ? rawTarget : `mailto:${rawTarget}`;
+      } else if (!/^https?:\/\//i.test(rawTarget)) {
+        normalizedApplyUrl = `https://${rawTarget}`;
+      }
+
+      const minExp = externalForm.minExperience !== "" && !isNaN(Number(externalForm.minExperience))
+        ? Number(externalForm.minExperience)
+        : 0;
+      const maxExp = externalForm.maxExperience !== "" && !isNaN(Number(externalForm.maxExperience))
+        ? Number(externalForm.maxExperience)
+        : undefined;
+
       const payload = {
         title: externalForm.title.trim(),
         companyName: externalForm.companyName.trim(),
-        externalApplyUrl: externalForm.externalApplyUrl.trim(),
+        externalApplyUrl: normalizedApplyUrl,
         location: externalForm.location.trim(),
         employmentType: externalForm.employmentType,
         workMode: externalForm.workMode,
-        minExperience: Number(externalForm.minExperience) || 0,
-        maxExperience: String(externalForm.maxExperience) !== "" ? Number(externalForm.maxExperience) : undefined,
+        openings: Math.max(1, Number(externalForm.openings) || 1),
+        minExperience: minExp,
+        maxExperience: maxExp,
         salaryMin: externalForm.salaryMin !== "" ? Number(externalForm.salaryMin) : undefined,
         salaryMax: externalForm.salaryMax !== "" ? Number(externalForm.salaryMax) : undefined,
         isSalaryDisclosed: externalForm.isSalaryDisclosed,
@@ -128,8 +147,9 @@ export default function AdminJobsPage() {
         location: "Bengaluru, Karnataka",
         employmentType: "FULL_TIME",
         workMode: "ON_SITE",
-        minExperience: 0,
-        maxExperience: 2,
+        openings: "1",
+        minExperience: "0",
+        maxExperience: "2",
         salaryMin: "",
         salaryMax: "",
         isSalaryDisclosed: true,
@@ -815,20 +835,20 @@ export default function AdminJobsPage() {
                   </div>
                 </div>
 
-                {/* Official Apply URL */}
+                {/* Official Apply URL / HR Email */}
                 <div className="space-y-1.5">
                   <label className="font-bold text-slate-700 flex items-center justify-between">
                     <span>
-                      Official Application Link / Career URL <span className="text-rose-500">*</span>
+                      Official Application Link or HR Email <span className="text-rose-500">*</span>
                     </span>
-                    <span className="text-[10px] text-[#6B7694] font-normal">Candidate redirection destination</span>
+                    <span className="text-[10px] text-[#6B7694] font-normal">Candidate redirection destination or apply email</span>
                   </label>
                   <div className="relative">
                     <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
-                      type="url"
+                      type="text"
                       required
-                      placeholder="https://careers.company.com/job/12345"
+                      placeholder="e.g. https://careers.company.com/job/123 or hr@company.com"
                       value={externalForm.externalApplyUrl}
                       onChange={(e) => setExternalForm({ ...externalForm, externalApplyUrl: e.target.value })}
                       className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl pl-10 pr-3.5 py-2.5 text-xs outline-none transition"
@@ -866,8 +886,8 @@ export default function AdminJobsPage() {
                   </div>
                 </div>
 
-                {/* Grid 3: Employment Type & Experience Range */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {/* Grid 3: Employment Type, Openings & Experience Range */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="space-y-1.5">
                     <label className="font-bold text-slate-700 block">Employment Type</label>
                     <select
@@ -883,12 +903,25 @@ export default function AdminJobsPage() {
                   </div>
 
                   <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">Number of Openings</label>
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="e.g. 5"
+                      value={externalForm.openings}
+                      onChange={(e) => setExternalForm({ ...externalForm, openings: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
                     <label className="font-bold text-slate-700 block">Min Experience (Yrs)</label>
                     <input
                       type="number"
                       min={0}
+                      placeholder="0 for Fresher"
                       value={externalForm.minExperience}
-                      onChange={(e) => setExternalForm({ ...externalForm, minExperience: Number(e.target.value) })}
+                      onChange={(e) => setExternalForm({ ...externalForm, minExperience: e.target.value })}
                       className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
                     />
                   </div>
@@ -898,8 +931,9 @@ export default function AdminJobsPage() {
                     <input
                       type="number"
                       min={0}
+                      placeholder="e.g. 2 (Leave empty if none)"
                       value={externalForm.maxExperience}
-                      onChange={(e) => setExternalForm({ ...externalForm, maxExperience: Number(e.target.value) })}
+                      onChange={(e) => setExternalForm({ ...externalForm, maxExperience: e.target.value })}
                       className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
                     />
                   </div>

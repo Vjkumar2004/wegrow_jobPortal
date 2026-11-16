@@ -379,7 +379,7 @@ export default function StudentJobDetailsClient({
                 rel="noopener noreferrer"
                 className="text-xs sm:text-sm font-bold px-4 sm:px-5 py-2.5 rounded-xl transition-all shadow-[0_4px_14px_rgba(255,107,0,0.25)] hover:shadow-[0_6px_20px_rgba(255,107,0,0.35)] bg-gradient-to-r from-[#FF6B00] to-[#FF8533] text-white active:scale-95 cursor-pointer flex items-center gap-1.5"
               >
-                <span>Apply on Official Site</span>
+                <span>{job.externalApplyUrl.startsWith("mailto:") ? "Apply via Email" : "Apply on Official Site"}</span>
                 <ExternalLink className="w-4 h-4" />
               </a>
             ) : isApplied ? (
@@ -558,7 +558,7 @@ export default function StudentJobDetailsClient({
                   rel="noopener noreferrer"
                   className="h-11 px-7 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-2 shadow-[0_4px_18px_rgba(255,107,0,0.3)] hover:shadow-[0_8px_25px_rgba(255,107,0,0.4)] bg-gradient-to-r from-[#FF6B00] via-[#FF7A1A] to-[#FF8533] text-white hover:opacity-95 active:scale-98"
                 >
-                  <span>Apply on Official Site</span>
+                  <span>{job.externalApplyUrl.startsWith("mailto:") ? "Apply via Email" : "Apply on Official Site"}</span>
                   <ExternalLink className="w-4 h-4" />
                 </a>
               ) : isApplied ? (
@@ -1065,7 +1065,7 @@ export default function StudentJobDetailsClient({
                   rel="noopener noreferrer"
                   className="w-full h-11 rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#FF8533] text-white font-bold text-xs transition-all shadow-md hover:shadow-orange-500/20 active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>Apply on Official Site</span>
+                  <span>{job.externalApplyUrl.startsWith("mailto:") ? "Apply via Email" : "Apply on Official Site"}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               ) : isApplied ? (
@@ -1361,7 +1361,7 @@ export default function StudentJobDetailsClient({
             rel="noopener noreferrer"
             className="flex-1 max-w-[240px] h-11 rounded-xl text-xs font-bold bg-gradient-to-r from-[#FF6B00] to-[#FF8533] text-white flex items-center justify-center gap-1.5 shadow-md active:scale-95 cursor-pointer"
           >
-            <span>Apply on Official Site</span>
+            <span>{job.externalApplyUrl.startsWith("mailto:") ? "Apply via Email" : "Apply on Official Site"}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         ) : isApplied ? (
