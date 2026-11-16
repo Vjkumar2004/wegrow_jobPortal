@@ -177,7 +177,7 @@ const CAMPUSES = [
     tagColor: "#014E9C",
     tagBg: "#EEF4FD",
     address: "193, 1A, Ayyappan Kovil, Opposite Naturals Salon & Spa, Downstairs, Parasakthi Colony, Sivakasi – 626123",
-    phone: "+91 93443 37331",
+    phone: "+91 93443 37332",
     email: "enquiry@wegrowcampus.in",
     hours: "Mon – Sat: 9:00 AM – 7:00 PM",
     mapHref: "https://maps.google.com/?q=WeGrow+Skill+Campus+Sivakasi",
@@ -289,7 +289,7 @@ export default function AboutPageClient() {
                 </Link>
 
                 <a
-                  href="https://wa.me/919344337331"
+                  href="https://wa.me/919344337332"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 text-[#0B1F4B] font-semibold px-6 py-3.5 rounded-xl text-sm sm:text-base transition-all duration-200 shadow-xs hover:border-slate-300 cursor-pointer"
@@ -480,7 +480,7 @@ export default function AboutPageClient() {
                   <GraduationCap className="w-4 h-4" /> View Courses
                 </Link>
                 <a
-                  href="https://wa.me/919344337331"
+                  href="https://wa.me/919344337332"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[#0B1F4B] font-semibold px-6 py-3 rounded-xl text-sm transition-all duration-200 cursor-pointer"
@@ -886,7 +886,7 @@ export default function AboutPageClient() {
               { name: "Instagram", href: "https://www.instagram.com/wegrowskillcampus/", color: "#E1306C", bg: "#FFF0F5" },
               { name: "YouTube", href: "https://www.youtube.com/@wegrowskillcampus", color: "#FF0000", bg: "#FFF0F0" },
               { name: "Facebook", href: "https://www.facebook.com/wegrowskillcampus", color: "#1877F2", bg: "#EBF3FF" },
-              { name: "WhatsApp", href: "https://wa.me/919344337331", color: "#25D366", bg: "#EDFBF2" },
+              { name: "WhatsApp", href: "https://wa.me/919344337332", color: "#25D366", bg: "#EDFBF2" },
             ].map((s) => (
               <a
                 key={s.name}
@@ -939,7 +939,7 @@ export default function AboutPageClient() {
                 </Link>
 
                 <a
-                  href="https://wa.me/919344337331"
+                  href="https://wa.me/919344337332"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2.5 bg-white/10 hover:bg-white/20 border border-white/30 backdrop-blur-xs text-white font-semibold px-7 py-3.5 rounded-xl text-sm sm:text-base transition-all duration-200 cursor-pointer"

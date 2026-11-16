@@ -493,8 +493,8 @@ export default function PrivacyPolicyPage() {
                 <div className="flex items-center gap-2 text-slate-700 pt-1">
                   <Phone className="w-4 h-4 text-[#F79400] shrink-0" />
                   <span>Telephone Helpline:</span>
-                  <a href="tel:+919344337331" className="font-semibold text-slate-900 hover:text-[#0756A8]">
-                    +91 93443 37331
+                  <a href="tel:+919344337332" className="font-semibold text-slate-900 hover:text-[#0756A8]">
+                    +91 93443 37332
                   </a>
                   <span className="text-slate-400 text-[11px]">(Mon – Sat: 9:00 AM – 6:30 PM IST)</span>
                 </div>

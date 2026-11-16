@@ -108,7 +108,7 @@ Google Play policy requires:
 | **Privacy & Grievance Officer** | `wegrowjobz@gmail.com` | Flagged domain alias: `privacy@wegrowcampus.in` | 48 business hours (Statutory DPDPA) |
 | **Account Deletion Requests** | [https://www.wegrowjobz.com/delete-account](https://www.wegrowjobz.com/delete-account) / `wegrowjobz@gmail.com` | Verified public web portal & direct mailbox | 24 – 72 business hours |
 | **Legal & Terms Enquiries** | `wegrowjobz@gmail.com` | Flagged domain alias: `legal@wegrowcampus.in` | 48 – 72 business hours |
-| **Telephone Helpline** | `+91 93443 37331` | Verified (Corporate Call Desk) | Mon – Sat: 9:00 AM – 6:30 PM IST |
+| **Telephone Helpline** | `+91 93443 37332` | Verified (Corporate Call Desk) | Mon – Sat: 9:00 AM – 6:30 PM IST |
 | **Corporate Office** | 193, 1A, Ayyappan Kovil, Opposite Naturals Salon & Spa, Downstairs, Parasakthi Colony, Sivakasi – 626123, Tamil Nadu, India | Verified physical headquarters | In-person walk-ins & mail dispatch |
 
 ---

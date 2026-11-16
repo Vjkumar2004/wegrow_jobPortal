@@ -58,7 +58,7 @@ export const SupportContactModal: React.FC<SupportContactModalProps> = ({
             </a>
 
             <a
-              href="tel:+919876543210"
+              href="tel:+919344337332"
               className="p-4 rounded-xl border border-slate-200 hover:border-[#FF6B00] hover:bg-orange-50/40 transition group flex flex-col justify-between"
             >
               <div className="flex items-center gap-2.5 text-xs font-bold text-[#172554] mb-1">
@@ -68,7 +68,7 @@ export const SupportContactModal: React.FC<SupportContactModalProps> = ({
                 <span>Corporate Helpline</span>
               </div>
               <p className="text-xs text-slate-600 mt-2 font-medium">
-                +91 94892 01828
+                +91 93443 37332
               </p>
               <span className="text-[10px] text-slate-400 mt-1">Mon-Sat, 9:00 AM - 7:00 PM</span>
             </a>

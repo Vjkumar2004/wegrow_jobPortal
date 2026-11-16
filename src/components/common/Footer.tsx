@@ -442,11 +442,11 @@ export const Footer: React.FC = () => {
                   <Phone className="w-4 h-4" />
                 </div>
                 <a
-                  href="tel:+919344337331"
+                  href="tel:+919344337332"
                   className="text-white hover:text-[#F79400] font-semibold transition-colors duration-200"
-                  aria-label="Call phone number +91 93443 37331"
+                  aria-label="Call phone number +91 93443 37332"
                 >
-                  +91 93443 37331
+                  +91 93443 37332
                 </a>
               </div>
             </div>

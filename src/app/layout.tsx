@@ -124,6 +124,7 @@ export default function RootLayout({
         ],
         contactPoint: {
           "@type": "ContactPoint",
+          telephone: "+91-9344337332",
           email: "wegrowjobz@gmail.com",
           contactType: "Customer Support",
           areaServed: "IN",

@@ -61,8 +61,8 @@ export default function ContactClient() {
               </div>
               <div>
                 <div className="text-[11px] text-blue-200">Call Desk</div>
-                <a href="tel:+919344337331" className="font-bold text-white text-sm hover:underline">
-                  +91 93443 37331
+                <a href="tel:+919344337332" className="font-bold text-white text-sm hover:underline">
+                  +91 93443 37332
                 </a>
               </div>
             </div>
