@@ -292,11 +292,11 @@ export default function StudentJobDetailsClient({
     if (job.salaryMin && job.salaryMax) {
       const minLPA = (job.salaryMin / 100000).toLocaleString("en-IN", { maximumFractionDigits: 1 });
       const maxLPA = (job.salaryMax / 100000).toLocaleString("en-IN", { maximumFractionDigits: 1 });
-      return `₹${minLPA} - ₹${maxLPA} LPA`;
+      return `₹ ${minLPA} - ₹ ${maxLPA} LPA`;
     }
     if (job.salaryMin) {
       const minLPA = (job.salaryMin / 100000).toLocaleString("en-IN", { maximumFractionDigits: 1 });
-      return `₹${minLPA} LPA+`;
+      return `₹ ${minLPA} LPA+`;
     }
     return "Competitive Package";
   };

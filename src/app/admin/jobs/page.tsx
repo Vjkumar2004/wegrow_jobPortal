@@ -460,7 +460,7 @@ export default function AdminJobsPage() {
                     {/* Compensation */}
                     <td className="px-5 py-4 font-semibold text-[#22B573]">
                       {job.salaryMin && job.salaryMax
-                        ? `${job.salaryCurrency || "₹"}${(job.salaryMin / 100000).toFixed(1)}L - ${(job.salaryMax / 100000).toFixed(1)}L`
+                        ? `${(job.salaryCurrency || "₹").trim()} ${(job.salaryMin / 100000).toFixed(1)}L - ${(job.salaryMax / 100000).toFixed(1)}L`
                         : "Competitive"}
                     </td>
 
@@ -622,7 +622,7 @@ export default function AdminJobsPage() {
                     </span>
                     <span className="font-bold text-[#22B573] px-2 py-0.5 rounded-md bg-emerald-50">
                       {job.salaryMin && job.salaryMax
-                        ? `${job.salaryCurrency || "₹"}${(job.salaryMin / 100000).toFixed(1)}L - ${(job.salaryMax / 100000).toFixed(1)}L`
+                        ? `${(job.salaryCurrency || "₹").trim()} ${(job.salaryMin / 100000).toFixed(1)}L - ${(job.salaryMax / 100000).toFixed(1)}L`
                         : "Competitive"}
                     </span>
                   </div>

@@ -104,9 +104,10 @@ export function formatDate(dateInput?: string | Date | null): string {
 
 export function formatSalary(min?: number, max?: number, currency = "₹"): string {
   if (!min && !max) return "Not disclosed";
-  if (min && !max) return `${currency}${min.toLocaleString()} / year`;
-  if (!min && max) return `Up to ${currency}${max.toLocaleString()} / year`;
-  return `${currency}${min?.toLocaleString()} - ${currency}${max?.toLocaleString()} / year`;
+  const curr = currency ? `${currency.trim()} ` : "";
+  if (min && !max) return `${curr}${min.toLocaleString()} / year`;
+  if (!min && max) return `Up to ${curr}${max.toLocaleString()} / year`;
+  return `${curr}${min?.toLocaleString()} - ${curr}${max?.toLocaleString()} / year`;
 }
 
 /**
