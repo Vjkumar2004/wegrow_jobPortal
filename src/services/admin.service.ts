@@ -25,6 +25,30 @@ export interface EmailLog {
   createdAt: string;
 }
 
+export interface EmailAttachmentPayload {
+  filename: string;
+  content: string; // Base64 encoded string
+  contentType?: string;
+  size?: number;
+}
+
+export interface SendEmailPayload {
+  to?: string;
+  from?: string;
+  cc?: string | string[];
+  bcc?: string | string[];
+  subject: string;
+  message: string;
+  isHtml?: boolean;
+  attachments?: EmailAttachmentPayload[];
+}
+
+export interface AudienceStats {
+  students: { count: number; emails: string[] };
+  employers: { count: number; emails: string[] };
+  all: { count: number; emails: string[] };
+}
+
 export interface AdminReportData {
   totalStudents: number;
   totalCompanies: number;
@@ -408,9 +432,29 @@ export const adminService = {
     }
   },
 
-  async sendEmail(payload: { to: string; cc?: string; bcc?: string; subject: string; message: string }) {
+  async sendEmail(payload: SendEmailPayload) {
     const response = await apiClient.post("/admin/email/send", payload);
     return response.data;
+  },
+
+  async getRecipientAudience(): Promise<AudienceStats> {
+    try {
+      const response = await apiClient.get("/admin/email/recipients");
+      if (response.data?.data) {
+        return response.data.data;
+      }
+      return {
+        students: { count: 0, emails: [] },
+        employers: { count: 0, emails: [] },
+        all: { count: 0, emails: [] },
+      };
+    } catch {
+      return {
+        students: { count: 0, emails: [] },
+        employers: { count: 0, emails: [] },
+        all: { count: 0, emails: [] },
+      };
+    }
   },
 
   async getEmailLogs(params?: { search?: string; status?: string; template?: string; page?: number; limit?: number }): Promise<EmailLog[]> {

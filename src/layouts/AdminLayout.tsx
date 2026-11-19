@@ -11,6 +11,7 @@ import {
   Briefcase,
   FileCheck,
   Mail,
+  Award,
   BarChart3,
   ShieldCheck,
   FileSpreadsheet,
@@ -78,6 +79,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const menuItems: SidebarItem[] = [
     { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+    { label: "Job Fair", href: "/admin/jobfair", icon: Award, badge: "New" },
     { label: "HR Management", href: "/admin/hr-management", icon: Building2 },
     { label: "Students", href: "/admin/students", icon: GraduationCap },
     { label: "Jobs Moderation", href: "/admin/jobs", icon: Briefcase },
