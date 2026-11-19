@@ -1,7 +1,7 @@
 import axios, { AxiosInstance, AxiosResponse, AxiosError, InternalAxiosRequestConfig } from "axios";
 
 // Constants for Live and Local backends
-export const LIVE_API_URL = "https://wegrow-jobportal-backend.vercel.app/api/v1";
+export const LIVE_API_URL = "https://wegrow-jobportal-backend.onrender.com/api/v1";
 export const LOCAL_API_URL = "http://localhost:5000/api/v1";
 
 // Primary API URL configuration with smart environment auto-detection
