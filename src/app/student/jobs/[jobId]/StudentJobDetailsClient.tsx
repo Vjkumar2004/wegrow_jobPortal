@@ -487,6 +487,11 @@ export default function StudentJobDetailsClient({
                   </span>
                 )}
               </div>
+              {job.subCompanyName && (
+                <p className="text-xs font-medium text-[#6B7694]">
+                  Hiring for: <span className="font-semibold text-[#0B1F4B]">{job.subCompanyName}</span>
+                </p>
+              )}
 
               {/* 3. City / Location */}
               <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm text-[#6B7694]">
@@ -961,6 +966,11 @@ export default function StudentJobDetailsClient({
                   <p className="text-xs text-[#8E9AAC] truncate mt-0.5">
                     {job.company.industry || "Registered Partner"}
                   </p>
+                  {job.subCompanyName && (
+                    <p className="text-[11px] font-semibold text-[#1E5BE0] truncate mt-0.5">
+                      Hiring for: {job.subCompanyName}
+                    </p>
+                  )}
                 </div>
               </div>
 

@@ -136,6 +136,7 @@ export const hrService = {
 
       const payload: Record<string, any> = {
         title: jobData.title || "Software Engineer",
+        subCompanyName: jobData.subCompanyName?.trim() || null,
         description:
           jobData.description || "Exciting opportunity to join our expanding tech team.",
         responsibilities: Array.isArray(jobData.responsibilities)
@@ -198,6 +199,9 @@ export const hrService = {
 
       const payload: Record<string, any> = {};
       if (jobData.title !== undefined) payload.title = jobData.title;
+      if (jobData.subCompanyName !== undefined) {
+        payload.subCompanyName = jobData.subCompanyName?.trim() || null;
+      }
       if (jobData.description !== undefined) payload.description = jobData.description;
       if (jobData.responsibilities !== undefined) {
         payload.responsibilities = Array.isArray(jobData.responsibilities)
@@ -280,7 +284,7 @@ export const hrService = {
           details.some((d) =>
             String(d?.message || "").toLowerCase().includes("unexpected fields")
           );
-        if (hasUnexpectedFieldErr && "skills" in payload) {
+        if (hasUnexpectedFieldErr && "skills" in payload && !("subCompanyName" in payload)) {
           const { skills: _omittedSkills, ...legacyPayload } = payload;
           const retryRes = await apiClient.patch<{
             success: boolean;

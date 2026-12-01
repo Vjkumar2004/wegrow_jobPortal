@@ -69,6 +69,7 @@ export function mapBackendJobToFrontend(bj: BackendPublicJob): Job {
   return {
     id: bj.id,
     title: bj.title,
+    subCompanyName: bj.subCompanyName || undefined,
     company: {
       id: bj.company?.id || bj.companyId,
       name: bj.company?.name || "Company",
@@ -269,6 +270,7 @@ export const jobsService = {
       const studentBrowseItems = jobs.map((j) => ({
         id: j.id,
         title: j.title,
+        subCompanyName: j.subCompanyName,
         company: {
           id: j.company.id,
           name: j.company.name,

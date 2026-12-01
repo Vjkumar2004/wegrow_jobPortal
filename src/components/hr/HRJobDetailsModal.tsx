@@ -128,7 +128,9 @@ export default function HRJobDetailsModal({
                 {job.title}
               </h2>
               <p className="text-xs text-[#6B7694] font-medium mt-0.5">
-                {job.company?.name || "Corporate Partner"} • Posted {formatDate(job.postedDate)}
+                {job.company?.name || "Corporate Partner"}
+                {job.subCompanyName ? ` (Hiring for: ${job.subCompanyName})` : ""} • Posted{" "}
+                {formatDate(job.postedDate)}
               </p>
             </div>
           </div>

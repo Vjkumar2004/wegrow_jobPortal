@@ -128,6 +128,11 @@ export const JobCard: React.FC<JobCardProps> = ({
                 <BadgeCheck className="w-5 h-5 text-emerald-500" />
               </span>
             </div>
+            {job.subCompanyName && (
+              <p className="text-[12px] sm:text-[13px] font-medium text-slate-500 mt-0.5 truncate">
+                Hiring for: <span className="font-semibold text-slate-700">{job.subCompanyName}</span>
+              </p>
+            )}
           </div>
         </div>
 

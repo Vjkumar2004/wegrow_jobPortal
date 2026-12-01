@@ -85,6 +85,7 @@ export interface BackendPublicJob {
   companyId: string;
   postedById: string;
   title: string;
+  subCompanyName?: string | null;
   slug: string;
   description: string;
   responsibilities?: string | null;

@@ -24,6 +24,7 @@ export interface HiringStage {
 export interface Job {
   id: string;
   title: string;
+  subCompanyName?: string;
   company: {
     id: string;
     name: string;
@@ -309,6 +310,7 @@ export interface StudentDashboardData {
 export interface StudentBrowseJobItem {
   id: string;
   title: string;
+  subCompanyName?: string;
   company: {
     id: string;
     name: string;

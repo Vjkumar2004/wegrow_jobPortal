@@ -345,6 +345,7 @@ export default function JobsClient({
         const q = search.trim().toLowerCase();
         const haystack = [
           job.title,
+          job.subCompanyName || "",
           job.company.name,
           job.location,
           job.description,

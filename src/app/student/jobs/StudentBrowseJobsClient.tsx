@@ -573,6 +573,11 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
                               </span>
                             )}
                           </div>
+                          {job.subCompanyName && (
+                            <p className="text-[11px] text-[#6B7694] font-medium truncate mt-0.5">
+                              Hiring for: <span className="font-semibold text-[#0B1F4B]">{job.subCompanyName}</span>
+                            </p>
+                          )}
                           <h3 className="font-[700] text-[15px] text-[#0B1F4B] leading-snug mt-0.5 line-clamp-2 group-hover:text-[#1E5BE0] transition-colors">
                             <Link href={`/student/jobs/${job.id}`}>{job.title}</Link>
                           </h3>

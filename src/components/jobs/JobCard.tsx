@@ -79,6 +79,11 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onSave, isSaved = false, 
                   </span>
                 )}
               </p>
+              {job.subCompanyName && (
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
+                  Hiring for: <span className="font-semibold text-slate-700">{job.subCompanyName}</span>
+                </p>
+              )}
             </div>
           </div>
           <button

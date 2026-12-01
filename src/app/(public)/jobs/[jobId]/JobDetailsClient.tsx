@@ -257,6 +257,11 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                         <BadgeCheck className="w-5 h-5 text-emerald-500" />
                       </span>
                     </div>
+                    {job.subCompanyName && (
+                      <p className="text-[13px] font-medium text-slate-500 mt-0.5">
+                        Hiring for: <span className="font-semibold text-[#0B1F4B]">{job.subCompanyName}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -571,6 +576,14 @@ export default function JobDetailsClient({ job }: { job: Job }) {
               </p>
 
               <div className="space-y-2.5 text-[13px] pt-3 border-t border-slate-100">
+                {job.subCompanyName && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">Hiring For</span>
+                    <span className="font-bold text-[#014E9C] text-right">
+                      {job.subCompanyName}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500">Industry</span>
                   <span className="font-semibold text-[#0B1F4B] text-right">

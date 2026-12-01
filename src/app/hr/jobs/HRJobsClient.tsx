@@ -128,16 +128,18 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
   };
 
   const handleOpenEditJob = async (job: Job) => {
-    setEditingJob(job);
-    setIsPostModalOpen(true);
+    if (job.description) {
+      setEditingJob(job);
+      setIsPostModalOpen(true);
+      return;
+    }
     try {
       const full = await hrService.getJobById(job.id);
-      if (full) {
-        setEditingJob(full);
-      }
+      setEditingJob(full || job);
     } catch {
-      // Keep existing job data
+      setEditingJob(job);
     }
+    setIsPostModalOpen(true);
   };
 
   const handleJobUpdated = (updatedJob: Job) => {
@@ -151,6 +153,7 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
   const filteredJobs = jobs.filter((job) => {
     const matchesSearch =
       job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (job.subCompanyName?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
       job.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
       job.skills.some((s) => s.toLowerCase().includes(searchTerm.toLowerCase()));
     const matchesStatus =
@@ -310,6 +313,11 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
                           >
                             {job.title}
                           </button>
+                          {job.subCompanyName && (
+                            <span className="text-[11px] font-medium text-[#6B7694] block mt-0.5">
+                              Sub Company: <span className="font-semibold text-[#0B1F4B]">{job.subCompanyName}</span>
+                            </span>
+                          )}
                           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#6B7694] mt-1">
                             <span className="flex items-center gap-1">
                               <MapPin className="w-3 h-3 text-[#1E5BE0]" /> {job.location}
@@ -454,6 +462,11 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
                       >
                         {job.title}
                       </button>
+                      {job.subCompanyName && (
+                        <span className="text-[11px] font-medium text-[#6B7694] truncate block">
+                          Sub Company: <span className="font-semibold text-[#0B1F4B]">{job.subCompanyName}</span>
+                        </span>
+                      )}
                       <div className="flex items-center gap-1.5 text-[11px] text-[#6B7694] mt-0.5">
                         <MapPin className="w-3 h-3 text-[#1E5BE0]" />
                         <span className="truncate">{job.location}</span>
