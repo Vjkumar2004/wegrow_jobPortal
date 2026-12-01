@@ -13,6 +13,7 @@ import {
   Play,
   Trash2,
   Eye,
+  Pencil,
   MapPin,
   Clock,
   Users,
@@ -31,6 +32,7 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [selectedJobForView, setSelectedJobForView] = useState<Job | null>(null);
 
   const { data: jobs = initialJobs } = useQuery({
@@ -125,6 +127,27 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
     showToast(`New job "${newJob.title}" published!`);
   };
 
+  const handleOpenEditJob = async (job: Job) => {
+    setEditingJob(job);
+    setIsPostModalOpen(true);
+    try {
+      const full = await hrService.getJobById(job.id);
+      if (full) {
+        setEditingJob(full);
+      }
+    } catch {
+      // Keep existing job data
+    }
+  };
+
+  const handleJobUpdated = (updatedJob: Job) => {
+    queryClient.setQueryData<Job[]>(["hr-jobs"], (prev) =>
+      (prev ?? []).map((j) => (j.id === updatedJob.id ? updatedJob : j))
+    );
+    setSelectedJobForView((prev) => (prev?.id === updatedJob.id ? updatedJob : prev));
+    showToast(`Job "${updatedJob.title}" updated successfully!`);
+  };
+
   const filteredJobs = jobs.filter((job) => {
     const matchesSearch =
       job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -148,11 +171,16 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
         </div>
       )}
 
-      {/* Embedded Post Job Modal */}
+      {/* Embedded Post / Edit Job Modal */}
       <PostJobModal
         isOpen={isPostModalOpen}
-        onClose={() => setIsPostModalOpen(false)}
+        onClose={() => {
+          setIsPostModalOpen(false);
+          setEditingJob(null);
+        }}
         onJobCreated={handleJobCreated}
+        initialJob={editingJob}
+        onJobUpdated={handleJobUpdated}
       />
 
       {/* 1. Header with Post Job Button */}
@@ -171,7 +199,10 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
 
         <button
           type="button"
-          onClick={() => setIsPostModalOpen(true)}
+          onClick={() => {
+            setEditingJob(null);
+            setIsPostModalOpen(true);
+          }}
           className="inline-flex items-center justify-center gap-2 bg-[#FF6B00] hover:bg-[#e05e00] text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-[10px] transition shadow-md shadow-[#FF6B00]/25 cursor-pointer shrink-0"
         >
           <PlusCircle className="w-4 h-4" />
@@ -304,9 +335,14 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
                       {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}
                     </td>
 
-                    {/* Posted Date */}
+                    {/* Posted & Expiry Date */}
                     <td className="py-4 px-4 text-[#6B7694]">
-                      {formatDate(job.postedDate)}
+                      <div>{formatDate(job.postedDate)}</div>
+                      {job.deadline && (
+                        <div className="text-[10px] text-[#FF6B00] font-semibold mt-0.5">
+                          Exp: {formatDate(job.deadline)}
+                        </div>
+                      )}
                     </td>
 
                     {/* Applicants Pill */}
@@ -345,6 +381,17 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
+
+                        {job.status !== "Closed" && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditJob(job)}
+                            className="p-2 rounded-[8px] text-[#6B7694] hover:text-[#1E5BE0] hover:bg-[#E8F0FF] transition cursor-pointer"
+                            title="Edit Job Opening"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -451,21 +498,37 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
                     </Link>
                   </div>
                   <div>
-                    <span className="text-[#6B7694] text-[10px] uppercase font-semibold block">Posted</span>
-                    <span className="text-[#6B7694] text-[11px]">{formatDate(job.postedDate)}</span>
+                    <span className="text-[#6B7694] text-[10px] uppercase font-semibold block">Posted / Expiry</span>
+                    <span className="text-[#6B7694] text-[11px] block">{formatDate(job.postedDate)}</span>
+                    {job.deadline && (
+                      <span className="text-[#FF6B00] text-[10px] font-semibold block">
+                        Exp: {formatDate(job.deadline)}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* Actions row */}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex items-center gap-2 pt-1 flex-wrap">
                   <button
                     type="button"
                     onClick={() => handleViewJobDetails(job)}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-[#E8F0FF] text-[#1E5BE0] active:bg-[#d8e6ff] rounded-xl text-xs font-bold"
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    <span>View Details</span>
+                    <span>View</span>
                   </button>
+
+                  {job.status !== "Closed" && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditJob(job)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-slate-100 text-[#0B1F4B] active:bg-slate-200 rounded-xl text-xs font-bold border border-slate-200"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -511,6 +574,7 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
         job={selectedJobForView}
         isOpen={Boolean(selectedJobForView)}
         onClose={() => setSelectedJobForView(null)}
+        onEditJob={handleOpenEditJob}
         onToggleStatus={toggleStatus}
         onDeleteJob={deleteJob}
         isDeleting={deletingId === selectedJobForView?.id}

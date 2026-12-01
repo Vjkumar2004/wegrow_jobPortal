@@ -5,6 +5,76 @@ import { BackendPublicJob, BackendInterview } from "@/types/api";
 import { getAvatarUrl, resolveMediaUrl } from "@/lib/utils";
 import { authService } from "./auth.service";
 
+function parseExperienceBounds(jobData: Partial<Job>): {
+  minExperience?: number;
+  maxExperience?: number | null;
+} {
+  let minExperience: number | undefined = undefined;
+  let maxExperience: number | null | undefined = undefined;
+
+  if (typeof jobData.minExperience === "number") {
+    minExperience = jobData.minExperience;
+  }
+  if (typeof jobData.maxExperience === "number") {
+    maxExperience = jobData.maxExperience;
+  } else if (jobData.experience) {
+    const expStr = String(jobData.experience).trim().toLowerCase();
+    if (expStr.includes("internship")) {
+      minExperience = 0;
+      maxExperience = 0;
+    } else if (expStr === "fresher") {
+      minExperience = 0;
+      maxExperience = 0;
+    } else {
+      const rangeMatch = expStr.match(/(\d+)\s*(?:-|to)\s*(\d+)/);
+      if (rangeMatch) {
+        minExperience = parseInt(rangeMatch[1], 10);
+        maxExperience = parseInt(rangeMatch[2], 10);
+      } else {
+        const plusMatch = expStr.match(/(\d+)\s*\+/);
+        if (plusMatch) {
+          minExperience = parseInt(plusMatch[1], 10);
+          maxExperience = null;
+        } else {
+          const single = expStr.match(/(\d+)/);
+          if (single) {
+            minExperience = parseInt(single[1], 10);
+            maxExperience = minExperience;
+          }
+        }
+      }
+    }
+  }
+
+  return { minExperience, maxExperience };
+}
+
+function mapJobTypeToBackend(jobType?: string): string {
+  switch (jobType) {
+    case "Part Time":
+      return "PART_TIME";
+    case "Internship":
+      return "INTERNSHIP";
+    case "Contract":
+      return "CONTRACT";
+    case "Remote":
+      return "REMOTE";
+    default:
+      return "FULL_TIME";
+  }
+}
+
+function mapWorkModeToBackend(workMode?: string): string {
+  switch (workMode) {
+    case "Remote":
+      return "REMOTE";
+    case "Hybrid":
+      return "HYBRID";
+    default:
+      return "ON_SITE";
+  }
+}
+
 export const hrService = {
   /**
    * GET /api/v1/hr/jobs
@@ -47,77 +117,66 @@ export const hrService = {
   /**
    * POST /api/v1/hr/jobs
    */
-  async createJob(jobData: Partial<Job> & { publish?: boolean }): Promise<Job> {
+  async createJob(
+    jobData: Partial<Job> & { publish?: boolean; isSalaryDisclosed?: boolean }
+  ): Promise<Job> {
     try {
       const formattedSkills = Array.isArray((jobData as any).skills)
         ? (jobData as any).skills
-            .map((s: any) => typeof s === "string" ? { name: s.trim(), isRequired: true } : s)
+            .map((s: any) =>
+              typeof s === "string" ? { name: s.trim(), isRequired: true } : s
+            )
             .filter((s: any) => Boolean(s?.name))
         : undefined;
 
-      // Parse experience to minExperience and maxExperience
-      let minExperience = 0;
-      let maxExperience: number | undefined = undefined;
-
-      if (typeof (jobData as any).minExperience === "number") {
-        minExperience = (jobData as any).minExperience;
-      }
-      if (typeof (jobData as any).maxExperience === "number") {
-        maxExperience = (jobData as any).maxExperience;
-      } else if (jobData.experience) {
-        const expStr = String(jobData.experience).trim().toLowerCase();
-        if (expStr.includes("internship")) {
-          minExperience = 0;
-          maxExperience = 0;
-        } else {
-          const rangeMatch = expStr.match(/(\d+)\s*(?:-|to)\s*(\d+)/);
-          if (rangeMatch) {
-            minExperience = parseInt(rangeMatch[1], 10);
-            maxExperience = parseInt(rangeMatch[2], 10);
-          } else {
-            const plusMatch = expStr.match(/(\d+)\s*\+/);
-            if (plusMatch) {
-              minExperience = parseInt(plusMatch[1], 10);
-              maxExperience = undefined;
-            } else {
-              const single = expStr.match(/(\d+)/);
-              if (single) {
-                minExperience = parseInt(single[1], 10);
-              }
-            }
-          }
-        }
-      }
+      const { minExperience = 0, maxExperience } = parseExperienceBounds(jobData);
+      const hasSalary =
+        (jobData.salaryMin != null && jobData.salaryMin > 0) ||
+        (jobData.salaryMax != null && jobData.salaryMax > 0);
 
       const payload: Record<string, any> = {
         title: jobData.title || "Software Engineer",
-        description: jobData.description || "Exciting opportunity to join our expanding tech team.",
-        responsibilities: Array.isArray(jobData.responsibilities) ? jobData.responsibilities.join("\n") : undefined,
-        requirements: Array.isArray(jobData.requirements) ? jobData.requirements.join("\n") : undefined,
-        employmentType: jobData.jobType === "Part Time" ? "PART_TIME" : jobData.jobType === "Internship" ? "INTERNSHIP" : "FULL_TIME",
-        workMode: jobData.workMode === "Remote" ? "REMOTE" : jobData.workMode === "Hybrid" ? "HYBRID" : "ON_SITE",
+        description:
+          jobData.description || "Exciting opportunity to join our expanding tech team.",
+        responsibilities: Array.isArray(jobData.responsibilities)
+          ? jobData.responsibilities.join("\n")
+          : undefined,
+        requirements: Array.isArray(jobData.requirements)
+          ? jobData.requirements.join("\n")
+          : undefined,
+        eligibility: jobData.eligibility?.trim() || null,
+        employmentType: mapJobTypeToBackend(jobData.jobType),
+        workMode: mapWorkModeToBackend(jobData.workMode),
         location: jobData.location || "Bengaluru",
         openings: jobData.openings || 1,
         minExperience,
-        salaryMin: jobData.salaryMin,
-        salaryMax: jobData.salaryMax,
+        salaryMin: jobData.salaryMin ?? null,
+        salaryMax: jobData.salaryMax ?? null,
         salaryPeriod: "ANNUAL",
         salaryCurrency: "INR",
-        isSalaryDisclosed: true,
+        isSalaryDisclosed:
+          typeof jobData.isSalaryDisclosed === "boolean"
+            ? jobData.isSalaryDisclosed
+            : hasSalary,
         benefits: jobData.benefits || [],
         hiringStages: jobData.hiringStages || undefined,
         deadline: jobData.deadline
-          ? (jobData.deadline.includes("T") ? jobData.deadline : new Date(jobData.deadline).toISOString())
+          ? jobData.deadline.includes("T")
+            ? jobData.deadline
+            : new Date(jobData.deadline).toISOString()
           : undefined,
         skills: formattedSkills,
-        publish: (jobData as any).publish ?? true,
+        publish: jobData.publish ?? true,
       };
 
-      if (maxExperience !== undefined && !isNaN(maxExperience)) {
+      if (maxExperience !== undefined && maxExperience !== null && !isNaN(maxExperience)) {
         payload.maxExperience = maxExperience;
       }
 
-      const response = await apiClient.post<{ success: boolean; data: { job: BackendPublicJob } }>("/hr/jobs", payload);
+      const response = await apiClient.post<{ success: boolean; data: { job: BackendPublicJob } }>(
+        "/hr/jobs",
+        payload
+      );
       if (response.data?.data?.job) {
         return mapBackendJobToFrontend(response.data.data.job);
       }
@@ -130,61 +189,109 @@ export const hrService = {
   /**
    * PATCH /api/v1/hr/jobs/:jobId
    */
-  async updateJob(jobId: string, jobData: Partial<Job>): Promise<Job> {
+  async updateJob(
+    jobId: string,
+    jobData: Partial<Job> & { isSalaryDisclosed?: boolean }
+  ): Promise<Job> {
     try {
-      let minExperience: number | undefined = undefined;
-      let maxExperience: number | undefined = undefined;
+      const { minExperience, maxExperience } = parseExperienceBounds(jobData);
 
-      if (typeof (jobData as any).minExperience === "number") {
-        minExperience = (jobData as any).minExperience;
+      const payload: Record<string, any> = {};
+      if (jobData.title !== undefined) payload.title = jobData.title;
+      if (jobData.description !== undefined) payload.description = jobData.description;
+      if (jobData.responsibilities !== undefined) {
+        payload.responsibilities = Array.isArray(jobData.responsibilities)
+          ? jobData.responsibilities.join("\n") || null
+          : jobData.responsibilities || null;
       }
-      if (typeof (jobData as any).maxExperience === "number") {
-        maxExperience = (jobData as any).maxExperience;
-      } else if (jobData.experience) {
-        const expStr = String(jobData.experience).trim().toLowerCase();
-        if (expStr.includes("internship")) {
-          minExperience = 0;
-          maxExperience = 0;
-        } else {
-          const rangeMatch = expStr.match(/(\d+)\s*(?:-|to)\s*(\d+)/);
-          if (rangeMatch) {
-            minExperience = parseInt(rangeMatch[1], 10);
-            maxExperience = parseInt(rangeMatch[2], 10);
-          } else {
-            const plusMatch = expStr.match(/(\d+)\s*\+/);
-            if (plusMatch) {
-              minExperience = parseInt(plusMatch[1], 10);
-            } else {
-              const single = expStr.match(/(\d+)/);
-              if (single) {
-                minExperience = parseInt(single[1], 10);
-              }
-            }
-          }
+      if (jobData.requirements !== undefined) {
+        payload.requirements = Array.isArray(jobData.requirements)
+          ? jobData.requirements.join("\n") || null
+          : jobData.requirements || null;
+      }
+      if (jobData.eligibility !== undefined) {
+        payload.eligibility = jobData.eligibility?.trim() || null;
+      }
+      if (jobData.location !== undefined) payload.location = jobData.location;
+      if (jobData.openings !== undefined) payload.openings = jobData.openings;
+      if (minExperience !== undefined) payload.minExperience = minExperience;
+      if (maxExperience !== undefined) payload.maxExperience = maxExperience;
+      if (jobData.jobType) {
+        payload.employmentType = mapJobTypeToBackend(jobData.jobType);
+      }
+      if (jobData.workMode) {
+        payload.workMode = mapWorkModeToBackend(jobData.workMode);
+      }
+
+      if (
+        jobData.isSalaryDisclosed === false ||
+        (jobData.salaryMin === null && jobData.salaryMax === null)
+      ) {
+        payload.salaryMin = null;
+        payload.salaryMax = null;
+        payload.isSalaryDisclosed = false;
+      } else {
+        if (jobData.salaryMin !== undefined) payload.salaryMin = jobData.salaryMin;
+        if (jobData.salaryMax !== undefined) payload.salaryMax = jobData.salaryMax;
+        if (jobData.isSalaryDisclosed !== undefined) {
+          payload.isSalaryDisclosed = jobData.isSalaryDisclosed;
+        } else if (jobData.salaryMin != null || jobData.salaryMax != null) {
+          payload.isSalaryDisclosed = true;
         }
       }
 
-      const payload: Record<string, any> = {};
-      if (jobData.title) payload.title = jobData.title;
-      if (jobData.description) payload.description = jobData.description;
-      if (jobData.location) payload.location = jobData.location;
-      if (jobData.salaryMin != null) payload.salaryMin = jobData.salaryMin;
-      if (jobData.salaryMax != null) payload.salaryMax = jobData.salaryMax;
-      if (jobData.openings != null) payload.openings = jobData.openings;
-      if (minExperience != null) payload.minExperience = minExperience;
-      if (maxExperience != null) payload.maxExperience = maxExperience;
-      if (jobData.jobType) {
-        payload.employmentType = jobData.jobType === "Part Time" ? "PART_TIME" : jobData.jobType === "Internship" ? "INTERNSHIP" : "FULL_TIME";
-      }
-      if (jobData.workMode) {
-        payload.workMode = jobData.workMode === "Remote" ? "REMOTE" : jobData.workMode === "Hybrid" ? "HYBRID" : "ON_SITE";
+      if (jobData.deadline !== undefined) {
+        if (!jobData.deadline) {
+          payload.deadline = null;
+        } else {
+          payload.deadline = jobData.deadline.includes("T")
+            ? jobData.deadline
+            : new Date(jobData.deadline).toISOString();
+        }
       }
 
-      const response = await apiClient.patch<{ success: boolean; data: { job: BackendPublicJob } }>(`/hr/jobs/${jobId}`, payload);
-      if (response.data?.data?.job) {
-        return mapBackendJobToFrontend(response.data.data.job);
+      if (jobData.benefits !== undefined) {
+        payload.benefits = jobData.benefits;
       }
-      throw new Error("Failed to update job posting");
+      if (jobData.hiringStages !== undefined) {
+        payload.hiringStages = jobData.hiringStages.length > 0 ? jobData.hiringStages : null;
+      }
+      if (Array.isArray(jobData.skills)) {
+        payload.skills = jobData.skills
+          .map((s: any) =>
+            typeof s === "string" ? { name: s.trim(), isRequired: true } : s
+          )
+          .filter((s: any) => Boolean(s?.name));
+      }
+
+      try {
+        const response = await apiClient.patch<{ success: boolean; data: { job: BackendPublicJob } }>(
+          `/hr/jobs/${jobId}`,
+          payload
+        );
+        if (response.data?.data?.job) {
+          return mapBackendJobToFrontend(response.data.data.job);
+        }
+        throw new Error("Failed to update job posting");
+      } catch (patchErr: any) {
+        const details: any[] = patchErr?.response?.data?.error?.details || [];
+        const hasUnexpectedFieldErr =
+          patchErr?.response?.status === 400 &&
+          details.some((d) =>
+            String(d?.message || "").toLowerCase().includes("unexpected fields")
+          );
+        if (hasUnexpectedFieldErr && "skills" in payload) {
+          const { skills: _omittedSkills, ...legacyPayload } = payload;
+          const retryRes = await apiClient.patch<{
+            success: boolean;
+            data: { job: BackendPublicJob };
+          }>(`/hr/jobs/${jobId}`, legacyPayload);
+          if (retryRes.data?.data?.job) {
+            return mapBackendJobToFrontend(retryRes.data.data.job);
+          }
+        }
+        throw patchErr;
+      }
     } catch (error) {
       throw error;
     }
