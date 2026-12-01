@@ -84,6 +84,12 @@ export function mapBackendJobToFrontend(bj: BackendPublicJob): Job {
     salaryMin: bj.isSalaryDisclosed && bj.salaryMin != null ? Number(bj.salaryMin) : undefined,
     salaryMax: bj.isSalaryDisclosed && bj.salaryMax != null ? Number(bj.salaryMax) : undefined,
     salaryCurrency: bj.salaryCurrency || "INR",
+    minExperience: bj.minExperience != null ? Number(bj.minExperience) : 0,
+    maxExperience:
+      bj.maxExperience != null && !isNaN(Number(bj.maxExperience))
+        ? Number(bj.maxExperience)
+        : undefined,
+    eligibility: bj.eligibility || undefined,
     experience: (() => {
       const min = bj.minExperience != null ? Number(bj.minExperience) : 0;
       const max = bj.maxExperience != null && !isNaN(Number(bj.maxExperience)) ? Number(bj.maxExperience) : undefined;

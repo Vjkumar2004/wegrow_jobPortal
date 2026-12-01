@@ -5,11 +5,17 @@ export const LIVE_API_URL = "https://wegrow-jobportal-backend.onrender.com/api/v
 export const LOCAL_API_URL = "http://localhost:5000/api/v1";
 
 // Primary API URL configuration with smart environment auto-detection
+const ENV_API_URL =
+  process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "";
+
+const IS_LOCAL_HOST =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1");
+
 export const API_BASE_URL =
-  (process.env.NEXT_PUBLIC_API_URL && !process.env.NEXT_PUBLIC_API_URL.includes("localhost:5000"))
-    ? process.env.NEXT_PUBLIC_API_URL
-    : (process.env.NEXT_PUBLIC_API_BASE_URL && !process.env.NEXT_PUBLIC_API_BASE_URL.includes("localhost:5000"))
-    ? process.env.NEXT_PUBLIC_API_BASE_URL
+  ENV_API_URL && (!ENV_API_URL.includes("localhost:5000") || IS_LOCAL_HOST)
+    ? ENV_API_URL
     : LIVE_API_URL;
 
 // Storage keys

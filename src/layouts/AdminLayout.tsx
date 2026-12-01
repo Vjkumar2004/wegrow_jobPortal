@@ -85,6 +85,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     { label: "Jobs Moderation", href: "/admin/jobs", icon: Briefcase },
     { label: "Applications", href: "/admin/applications", icon: FileCheck },
     { label: "Email Dispatcher", href: "/admin/email", icon: Mail },
+    { label: "Push Notifications", href: "/admin/notifications", icon: Bell, badge: "New" },
     { label: "Platform Reports", href: "/admin/reports", icon: BarChart3 },
     { label: "Audit Logs", href: "/admin/audit-logs", icon: FileSpreadsheet },
   ];

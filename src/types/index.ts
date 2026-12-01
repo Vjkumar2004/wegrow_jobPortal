@@ -40,6 +40,9 @@ export interface Job {
   salaryMax?: number;
   salaryCurrency?: string;
   experience: string;
+  minExperience?: number;
+  maxExperience?: number;
+  eligibility?: string;
   jobType: JobType;
   workMode: WorkMode;
   skills: string[];

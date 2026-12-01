@@ -49,6 +49,65 @@ export interface AudienceStats {
   all: { count: number; emails: string[] };
 }
 
+export interface NotificationStudentRecipient {
+  studentId: string;
+  userId: string;
+  name: string;
+  email: string;
+  phone: string;
+  college: string;
+  hasFcmToken: boolean;
+}
+
+export interface NotificationAudienceData {
+  stats: {
+    totalActiveStudents: number;
+    pushEnabledCount: number;
+    firebaseConfigured: boolean;
+  };
+  students: NotificationStudentRecipient[];
+}
+
+export interface SendPushNotificationPayload {
+  targetMode: "ALL" | "SPECIFIC";
+  userIds?: string[];
+  title: string;
+  message: string;
+  type?: "SYSTEM_ANNOUNCEMENT" | "JOB_ALERT";
+  screen?: string;
+  jobId?: string;
+  linkUrl?: string;
+}
+
+export interface SendPushNotificationResult {
+  success: boolean;
+  message: string;
+  data?: {
+    totalRecipients: number;
+    inAppCreated: number;
+    pushTokensFound: number;
+    pushSuccessCount: number;
+    pushFailureCount: number;
+    firebaseConfigured: boolean;
+  };
+}
+
+export interface PushNotificationHistoryItem {
+  id: string;
+  title: string;
+  message: string;
+  targetMode: "ALL" | "SPECIFIC";
+  notificationType: string;
+  screen: string;
+  totalRecipients: number;
+  pushTokensFound: number;
+  pushSuccessCount: number;
+  pushFailureCount: number;
+  targetPreview: string[];
+  sentBy: string;
+  createdAt: string;
+}
+
 export interface AdminReportData {
   totalStudents: number;
   totalCompanies: number;
@@ -529,6 +588,46 @@ export const adminService = {
     } catch {
       return [];
     }
+  },
+
+  async getNotificationAudience(search?: string): Promise<NotificationAudienceData> {
+    try {
+      const response = await apiClient.get<{ success: boolean; data: NotificationAudienceData }>(
+        "/admin/notifications/audience",
+        { params: search?.trim() ? { search: search.trim() } : undefined }
+      );
+      if (response.data?.data) {
+        return response.data.data;
+      }
+    } catch {
+      // fallback
+    }
+    return {
+      stats: { totalActiveStudents: 0, pushEnabledCount: 0, firebaseConfigured: false },
+      students: [],
+    };
+  },
+
+  async getPushNotificationHistory(): Promise<PushNotificationHistoryItem[]> {
+    try {
+      const response = await apiClient.get<{
+        success: boolean;
+        data: { items: PushNotificationHistoryItem[] };
+      }>("/admin/notifications/history");
+      return response.data?.data?.items || [];
+    } catch {
+      return [];
+    }
+  },
+
+  async sendPushNotification(
+    payload: SendPushNotificationPayload
+  ): Promise<SendPushNotificationResult> {
+    const response = await apiClient.post<SendPushNotificationResult>(
+      "/admin/notifications/send",
+      payload
+    );
+    return response.data;
   },
 };
 
