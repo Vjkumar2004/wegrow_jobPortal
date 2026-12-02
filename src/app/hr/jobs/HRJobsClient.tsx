@@ -282,7 +282,7 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
               <tr>
                 <th className="py-4 px-5">Job Title & Work Mode</th>
                 <th className="py-4 px-4">Experience</th>
-                <th className="py-4 px-4">Annual CTC Package</th>
+                <th className="py-4 px-4">Monthly Salary</th>
                 <th className="py-4 px-4">Posted Date</th>
                 <th className="py-4 px-4 text-center">Applicants</th>
                 <th className="py-4 px-4 text-center">Status</th>
@@ -340,7 +340,7 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
 
                     {/* Salary Package */}
                     <td className="py-4 px-4 font-bold text-[#0B1F4B]">
-                      {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}
+                      {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod)}
                     </td>
 
                     {/* Posted & Expiry Date */}
@@ -490,9 +490,9 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
                 {/* Details pill row */}
                 <div className="grid grid-cols-2 gap-2 bg-white rounded-xl p-2.5 border border-[#EEF1F7] text-xs">
                   <div>
-                    <span className="text-[#6B7694] text-[10px] uppercase font-semibold block">Package</span>
+                    <span className="text-[#6B7694] text-[10px] uppercase font-semibold block">Monthly Salary</span>
                     <span className="font-bold text-[#0B1F4B] text-[12px]">
-                      {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}
+                      {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod)}
                     </span>
                   </div>
                   <div>

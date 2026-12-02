@@ -5,6 +5,7 @@ import Link from "next/link";
 import Portal from "@/components/common/Portal";
 import { Job } from "@/types";
 import { formatDate, formatSalary, getCompanyLogoUrl, getCompanyLogoProxyUrl } from "@/lib/utils";
+import { HiringTypePill, HiringTypeProcessCard } from "@/components/jobs/HiringTypeBadge";
 import {
   Briefcase,
   MapPin,
@@ -152,10 +153,10 @@ export default function HRJobDetailsModal({
             <div className="bg-[#F8FAFD] rounded-xl p-3 border border-[#EEF1F7]">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#6B7694] uppercase tracking-wider">
                 <DollarSign className="w-3.5 h-3.5 text-[#1E5BE0]" />
-                <span>Salary / CTC</span>
+                <span>Monthly Salary</span>
               </div>
               <p className="text-sm font-extrabold text-[#0B1F4B] mt-1 truncate">
-                {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}
+                {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod)}
               </p>
             </div>
 
@@ -198,6 +199,7 @@ export default function HRJobDetailsModal({
             <span className="px-3 py-1 rounded-lg bg-[#F1F4F9] text-[#0B1F4B] font-semibold">
               Mode: {job.workMode}
             </span>
+            {job.hiringType && <HiringTypePill hiringType={job.hiringType} variant="soft" />}
             {job.deadline && (
               <span className="px-3 py-1 rounded-lg bg-[#FFF0E6] text-[#FF6B00] font-semibold flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5" /> Deadline: {formatDate(job.deadline)}
@@ -305,6 +307,16 @@ export default function HRJobDetailsModal({
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {/* Hiring Flow */}
+          {job.hiringType && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7694] flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-[#1E5BE0]" /> Hiring Flow
+              </h3>
+              <HiringTypeProcessCard hiringType={job.hiringType} />
             </div>
           )}
 

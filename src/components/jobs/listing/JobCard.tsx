@@ -4,6 +4,7 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { Job } from "@/types";
 import { formatSalary, formatDate, getCompanyLogoUrl, getCompanyLogoProxyUrl } from "@/lib/utils";
+import { HiringTypePill } from "@/components/jobs/HiringTypeBadge";
 import {
   MapPin,
   Calendar,
@@ -53,7 +54,7 @@ export const JobCard: React.FC<JobCardProps> = ({
     }
   };
 
-  const salaryText = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
+  const salaryText = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod);
   const dateDisplay = job.deadline
     ? `Ending Date: ${formatDeadlineDDMMYYYY(job.deadline)}`
     : `Posted: ${formatDate(job.postedDate)}`;
@@ -205,6 +206,7 @@ export const JobCard: React.FC<JobCardProps> = ({
               {job.workMode}
             </span>
           )}
+          {job.hiringType && <HiringTypePill hiringType={job.hiringType} variant="soft" />}
           {visibleSkills.map((skill) => (
             <span
               key={skill}

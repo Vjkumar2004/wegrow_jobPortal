@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Job } from "@/types";
 import { hrService } from "@/services/hr.service";
 import { formatDate, formatSalary, getCompanyLogoUrl, getCompanyLogoProxyUrl } from "@/lib/utils";
+import { HiringTypePill, HiringTypeProcessCard } from "@/components/jobs/HiringTypeBadge";
 import {
   Briefcase,
   MapPin,
@@ -139,6 +140,7 @@ export default function HRJobDetailPageClient({ job: initialJob }: HRJobDetailPa
                 >
                   {job.status}
                 </span>
+                {job.hiringType && <HiringTypePill hiringType={job.hiringType} variant="soft" />}
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B1F4B] tracking-tight">
@@ -204,10 +206,10 @@ export default function HRJobDetailPageClient({ job: initialJob }: HRJobDetailPa
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl p-4 border border-[#EEF1F7] shadow-xs">
           <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#6B7694] uppercase tracking-wider">
-            <DollarSign className="w-3.5 h-3.5 text-[#1E5BE0]" /> Salary / CTC
+            <DollarSign className="w-3.5 h-3.5 text-[#1E5BE0]" /> Monthly Salary
           </div>
           <p className="text-base font-extrabold text-[#0B1F4B] mt-1.5">
-            {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}
+            {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod)}
           </p>
         </div>
 
@@ -307,6 +309,16 @@ export default function HRJobDetailPageClient({ job: initialJob }: HRJobDetailPa
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {/* Hiring Flow Details */}
+        {job.hiringType && (
+          <div className="space-y-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#6B7694] flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-[#1E5BE0]" /> Hiring Flow
+            </h2>
+            <HiringTypeProcessCard hiringType={job.hiringType} />
           </div>
         )}
 

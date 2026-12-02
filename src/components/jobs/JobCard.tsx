@@ -7,6 +7,7 @@ import { MapPin, Briefcase, IndianRupee, Clock, Bookmark, Building2, ExternalLin
 import { Badge } from "../common/Badge";
 import { Button } from "../common/Button";
 import { formatSalary, formatDate, getCompanyLogoUrl, getCompanyLogoProxyUrl } from "@/lib/utils";
+import { HiringTypePill } from "./HiringTypeBadge";
 
 interface JobCardProps {
   job: Job;
@@ -118,11 +119,12 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onSave, isSaved = false, 
           )}
           <span className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-md">
             <IndianRupee className="w-3.5 h-3.5 text-slate-400" />
-            {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}
+            {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod)}
           </span>
           <span className="inline-flex items-center gap-1 bg-blue-50 text-[#0756A8] px-2.5 py-1 rounded-md">
             {job.workMode}
           </span>
+          {job.hiringType && <HiringTypePill hiringType={job.hiringType} variant="soft" />}
         </div>
 
         {/* Skills */}

@@ -102,12 +102,20 @@ export function formatDate(dateInput?: string | Date | null): string {
   }
 }
 
-export function formatSalary(min?: number, max?: number, currency = "₹"): string {
+export function formatSalary(
+  min?: number,
+  max?: number,
+  currency = "₹",
+  period: "HOURLY" | "MONTHLY" | "ANNUAL" = "MONTHLY"
+): string {
   if (!min && !max) return "Not disclosed";
-  const curr = currency ? `${currency.trim()} ` : "";
-  if (min && !max) return `${curr}${min.toLocaleString()} / year`;
-  if (!min && max) return `Up to ${curr}${max.toLocaleString()} / year`;
-  return `${curr}${min?.toLocaleString()} - ${curr}${max?.toLocaleString()} / year`;
+  const normalizedCurr =
+    currency && currency.trim().toUpperCase() === "INR" ? "₹" : currency?.trim();
+  const curr = normalizedCurr ? `${normalizedCurr} ` : "";
+  const unit = period === "ANNUAL" ? "/ year" : period === "HOURLY" ? "/ hr" : "/ month";
+  if (min && !max) return `${curr}${min.toLocaleString("en-IN")} ${unit}`;
+  if (!min && max) return `Up to ${curr}${max.toLocaleString("en-IN")} ${unit}`;
+  return `${curr}${min?.toLocaleString("en-IN")} - ${curr}${max?.toLocaleString("en-IN")} ${unit}`;
 }
 
 /**

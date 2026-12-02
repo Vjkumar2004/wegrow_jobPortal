@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { adminService } from "@/services/admin.service";
 import { Job } from "@/types";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatSalary } from "@/lib/utils";
 import {
   Briefcase,
   Search,
@@ -125,6 +125,7 @@ export default function AdminJobsPage() {
         maxExperience: maxExp,
         salaryMin: externalForm.salaryMin !== "" ? Number(externalForm.salaryMin) : undefined,
         salaryMax: externalForm.salaryMax !== "" ? Number(externalForm.salaryMax) : undefined,
+        salaryPeriod: "MONTHLY" as const,
         isSalaryDisclosed: externalForm.isSalaryDisclosed,
         description: externalForm.description.trim(),
         responsibilities: externalForm.responsibilities.trim() || undefined,
@@ -286,11 +287,10 @@ export default function AdminJobsPage() {
         {/* Toast Alert */}
         {toast && (
           <div
-            className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-xl border text-xs font-semibold flex items-center gap-2 animate-bounce ${
-              toast.type === "success"
+            className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-xl border text-xs font-semibold flex items-center gap-2 animate-bounce ${toast.type === "success"
                 ? "bg-[#0B1F4B] text-white border-blue-400/20"
                 : "bg-rose-600 text-white border-rose-500/20"
-            }`}
+              }`}
           >
             {toast.message}
           </div>
@@ -418,146 +418,145 @@ export default function AdminJobsPage() {
                   </tr>
                 ) : (
                   filteredJobs.map((job) => (
-                  <tr key={job.id} className="hover:bg-slate-50/70 transition-colors">
-                    {/* Job Title */}
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-2">
-                        <p className="font-semibold text-[#0B1F4B] text-sm leading-snug">
-                          {job.title}
-                        </p>
-                        {job.isExternal && (
-                          <span className="bg-orange-100 text-[#FF6B00] border border-orange-200 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
-                            External ↗
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-[#6B7694] mt-1">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3" /> {job.location}
-                        </span>
-                        <span>•</span>
-                        <span className="bg-[#E8F0FF] text-[#1E5BE0] font-medium px-2 py-0.5 rounded">
-                          {job.jobType}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Company */}
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-white text-[#0756A8] font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200 overflow-hidden p-0.5">
-                          {job.isExternal ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src="/wegrow-logo.png"
-                              alt="WeGrow Jobz"
-                              className="w-full h-full object-contain"
-                            />
-                          ) : job.company.id ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={getCompanyLogoUrl(job.company, job.company.id)}
-                              alt={job.company.name}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = "none";
-                                e.currentTarget.parentElement!.innerText = job.company.name.substring(0, 2).toUpperCase();
-                              }}
-                            />
-                          ) : (
-                            job.company.name.substring(0, 2).toUpperCase()
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <span className="font-medium text-[#0B1F4B] block truncate">{job.company.name}</span>
+                    <tr key={job.id} className="hover:bg-slate-50/70 transition-colors">
+                      {/* Job Title */}
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <p className="font-semibold text-[#0B1F4B] text-sm leading-snug">
+                            {job.title}
+                          </p>
                           {job.isExternal && (
-                            <span className="text-[10px] text-slate-400 block truncate">WeGrow Brand Logo</span>
+                            <span className="bg-orange-100 text-[#FF6B00] border border-orange-200 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
+                              External ↗
+                            </span>
                           )}
                         </div>
-                      </div>
-                    </td>
+                        <div className="flex items-center gap-2 text-[11px] text-[#6B7694] mt-1">
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-3 h-3" /> {job.location}
+                          </span>
+                          <span>•</span>
+                          <span className="bg-[#E8F0FF] text-[#1E5BE0] font-medium px-2 py-0.5 rounded">
+                            {job.jobType}
+                          </span>
+                        </div>
+                      </td>
 
-                    {/* Compensation */}
-                    <td className="px-5 py-4 font-semibold text-[#22B573]">
-                      {job.salaryMin && job.salaryMax
-                        ? `${(job.salaryCurrency || "₹").trim()} ${(job.salaryMin / 100000).toFixed(1)}L - ${(job.salaryMax / 100000).toFixed(1)}L`
-                        : "Competitive"}
-                    </td>
+                      {/* Company */}
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-white text-[#0756A8] font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200 overflow-hidden p-0.5">
+                            {job.isExternal ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src="/wegrow-logo.png"
+                                alt="WeGrow Jobz"
+                                className="w-full h-full object-contain"
+                              />
+                            ) : job.company.id ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={getCompanyLogoUrl(job.company, job.company.id)}
+                                alt={job.company.name}
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                                  e.currentTarget.parentElement!.innerText = job.company.name.substring(0, 2).toUpperCase();
+                                }}
+                              />
+                            ) : (
+                              job.company.name.substring(0, 2).toUpperCase()
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-medium text-[#0B1F4B] block truncate">{job.company.name}</span>
+                            {job.isExternal && (
+                              <span className="text-[10px] text-slate-400 block truncate">WeGrow Brand Logo</span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
 
-                    {/* Posted Date */}
-                    <td className="px-5 py-4 text-[#6B7694]">
-                      {formatDate(job.postedDate)}
-                    </td>
+                      {/* Compensation */}
+                      <td className="px-5 py-4 font-semibold text-[#22B573]">
+                        {job.salaryMin || job.salaryMax
+                          ? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹", job.salaryPeriod)
+                          : "Competitive"}
+                      </td>
 
-                    {/* Applicants */}
-                    <td className="px-5 py-4 text-center font-bold text-[#0756A8]">
-                      {job.isExternal ? (
-                        <span className="text-xs text-slate-400 font-normal">External Direct</span>
-                      ) : (
-                        job.applicantsCount || 0
-                      )}
-                    </td>
+                      {/* Posted Date */}
+                      <td className="px-5 py-4 text-[#6B7694]">
+                        {formatDate(job.postedDate)}
+                      </td>
 
-                    {/* Status Pill */}
-                    <td className="px-5 py-4 text-center">
-                      <span
-                        className={`inline-block px-3 py-1 rounded-full text-[11px] font-semibold ${
-                          job.status === "Published"
-                            ? "bg-[#D8F3E5] text-[#22B573]"
-                            : job.status === "Draft"
-                            ? "bg-[#FFE9D6] text-[#E8650A]"
-                            : job.status === "Paused"
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {job.status}
-                      </span>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-5 py-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <select
-                          value={job.status}
-                          onChange={(e) => handleStatusChange(job.id, e.target.value as any)}
-                          className="text-[11px] font-medium bg-[#F5F7FB] hover:bg-slate-100 text-[#0B1F4B] px-2 py-1 rounded-lg border border-[#E3E8F0] cursor-pointer focus:outline-none"
-                          title="Change moderation status"
-                        >
-                          <option value="Published">Publish</option>
-                          <option value="Paused">Pause</option>
-                          <option value="Closed">Close</option>
-                          <option value="Draft">Draft</option>
-                        </select>
-                        <Link
-                          href={`/student/jobs/${job.id}`}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E5BE0] hover:bg-slate-100 transition inline-flex"
-                          title="View Public Post"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </Link>
-                        {job.externalApplyUrl && (
-                          <a
-                            href={job.externalApplyUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#FF6B00] hover:bg-orange-50 transition inline-flex"
-                            title="Open Official Apply URL"
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </a>
+                      {/* Applicants */}
+                      <td className="px-5 py-4 text-center font-bold text-[#0756A8]">
+                        {job.isExternal ? (
+                          <span className="text-xs text-slate-400 font-normal">External Direct</span>
+                        ) : (
+                          job.applicantsCount || 0
                         )}
-                        <button
-                          onClick={() => handleDeleteJob(job.id, job.title)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex cursor-pointer"
-                          title="Delete Job Post"
+                      </td>
+
+                      {/* Status Pill */}
+                      <td className="px-5 py-4 text-center">
+                        <span
+                          className={`inline-block px-3 py-1 rounded-full text-[11px] font-semibold ${job.status === "Published"
+                              ? "bg-[#D8F3E5] text-[#22B573]"
+                              : job.status === "Draft"
+                                ? "bg-[#FFE9D6] text-[#E8650A]"
+                                : job.status === "Paused"
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-slate-100 text-slate-600"
+                            }`}
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )))}
+                          {job.status}
+                        </span>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="px-5 py-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <select
+                            value={job.status}
+                            onChange={(e) => handleStatusChange(job.id, e.target.value as any)}
+                            className="text-[11px] font-medium bg-[#F5F7FB] hover:bg-slate-100 text-[#0B1F4B] px-2 py-1 rounded-lg border border-[#E3E8F0] cursor-pointer focus:outline-none"
+                            title="Change moderation status"
+                          >
+                            <option value="Published">Publish</option>
+                            <option value="Paused">Pause</option>
+                            <option value="Closed">Close</option>
+                            <option value="Draft">Draft</option>
+                          </select>
+                          <Link
+                            href={`/student/jobs/${job.id}`}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E5BE0] hover:bg-slate-100 transition inline-flex"
+                            title="View Public Post"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Link>
+                          {job.externalApplyUrl && (
+                            <a
+                              href={job.externalApplyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#FF6B00] hover:bg-orange-50 transition inline-flex"
+                              title="Open Official Apply URL"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </a>
+                          )}
+                          <button
+                            onClick={() => handleDeleteJob(job.id, job.title)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex cursor-pointer"
+                            title="Delete Job Post"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )))}
               </tbody>
             </table>
           </div>
@@ -617,15 +616,14 @@ export default function AdminJobsPage() {
                     </div>
 
                     <span
-                      className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
-                        job.status === "Published"
+                      className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${job.status === "Published"
                           ? "bg-[#D8F3E5] text-[#22B573]"
                           : job.status === "Draft"
-                          ? "bg-[#FFE9D6] text-[#E8650A]"
-                          : job.status === "Paused"
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
+                            ? "bg-[#FFE9D6] text-[#E8650A]"
+                            : job.status === "Paused"
+                              ? "bg-amber-100 text-amber-700"
+                              : "bg-slate-100 text-slate-600"
+                        }`}
                     >
                       {job.status}
                     </span>
@@ -641,8 +639,8 @@ export default function AdminJobsPage() {
                       {job.jobType}
                     </span>
                     <span className="font-bold text-[#22B573] px-2 py-0.5 rounded-md bg-emerald-50">
-                      {job.salaryMin && job.salaryMax
-                        ? `${(job.salaryCurrency || "₹").trim()} ${(job.salaryMin / 100000).toFixed(1)}L - ${(job.salaryMax / 100000).toFixed(1)}L`
+                      {job.salaryMin || job.salaryMax
+                        ? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹", job.salaryPeriod)
                         : "Competitive"}
                     </span>
                   </div>
@@ -721,11 +719,10 @@ export default function AdminJobsPage() {
                       key={pNum}
                       onClick={() => setPage(pNum)}
                       disabled={isLoading}
-                      className={`w-7 h-7 rounded-lg text-xs font-semibold transition ${
-                        page === pNum
+                      className={`w-7 h-7 rounded-lg text-xs font-semibold transition ${page === pNum
                           ? "bg-[#1E5BE0] text-white shadow-sm"
                           : "text-[#6B7694] hover:bg-slate-100"
-                      }`}
+                        }`}
                     >
                       {pNum}
                     </button>
@@ -942,10 +939,10 @@ export default function AdminJobsPage() {
                 {/* Grid 4: Salary Min & Max */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="font-bold text-slate-700 block">Min Salary (₹/yr)</label>
+                    <label className="font-bold text-slate-700 block">Min Monthly Salary (₹/mo)</label>
                     <input
                       type="number"
-                      placeholder="e.g. 400000"
+                      placeholder="e.g. 15000"
                       value={externalForm.salaryMin}
                       onChange={(e) => setExternalForm({ ...externalForm, salaryMin: e.target.value })}
                       className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"
@@ -953,10 +950,10 @@ export default function AdminJobsPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="font-bold text-slate-700 block">Max Salary (₹/yr)</label>
+                    <label className="font-bold text-slate-700 block">Max Monthly Salary (₹/mo)</label>
                     <input
                       type="number"
-                      placeholder="e.g. 700000"
+                      placeholder="e.g. 30000"
                       value={externalForm.salaryMax}
                       onChange={(e) => setExternalForm({ ...externalForm, salaryMax: e.target.value })}
                       className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none"

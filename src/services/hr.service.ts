@@ -75,6 +75,22 @@ function mapWorkModeToBackend(workMode?: string): string {
   }
 }
 
+function mapHiringTypeToBackend(hiringType?: string | null): "TELEPHONIC" | "ONLINE" | "DIRECT_INTERVIEW" | null {
+  switch (hiringType) {
+    case "Telephonic":
+    case "TELEPHONIC":
+      return "TELEPHONIC";
+    case "Online":
+    case "ONLINE":
+      return "ONLINE";
+    case "Direct Interview":
+    case "DIRECT_INTERVIEW":
+      return "DIRECT_INTERVIEW";
+    default:
+      return null;
+  }
+}
+
 export const hrService = {
   /**
    * GET /api/v1/hr/jobs
@@ -153,14 +169,17 @@ export const hrService = {
         minExperience,
         salaryMin: jobData.salaryMin ?? null,
         salaryMax: jobData.salaryMax ?? null,
-        salaryPeriod: "ANNUAL",
+        salaryPeriod: jobData.salaryPeriod || "MONTHLY",
         salaryCurrency: "INR",
         isSalaryDisclosed:
           typeof jobData.isSalaryDisclosed === "boolean"
             ? jobData.isSalaryDisclosed
             : hasSalary,
         benefits: jobData.benefits || [],
-        hiringStages: jobData.hiringStages || undefined,
+        hiringType: mapHiringTypeToBackend(jobData.hiringType),
+        hiringStages: mapHiringTypeToBackend(jobData.hiringType)
+          ? null
+          : jobData.hiringStages || undefined,
         deadline: jobData.deadline
           ? jobData.deadline.includes("T")
             ? jobData.deadline
@@ -237,6 +256,7 @@ export const hrService = {
       } else {
         if (jobData.salaryMin !== undefined) payload.salaryMin = jobData.salaryMin;
         if (jobData.salaryMax !== undefined) payload.salaryMax = jobData.salaryMax;
+        if (jobData.salaryPeriod !== undefined) payload.salaryPeriod = jobData.salaryPeriod;
         if (jobData.isSalaryDisclosed !== undefined) {
           payload.isSalaryDisclosed = jobData.isSalaryDisclosed;
         } else if (jobData.salaryMin != null || jobData.salaryMax != null) {
@@ -257,8 +277,18 @@ export const hrService = {
       if (jobData.benefits !== undefined) {
         payload.benefits = jobData.benefits;
       }
-      if (jobData.hiringStages !== undefined) {
-        payload.hiringStages = jobData.hiringStages.length > 0 ? jobData.hiringStages : null;
+      if (jobData.hiringType !== undefined) {
+        const mappedHiringType = mapHiringTypeToBackend(jobData.hiringType);
+        payload.hiringType = mappedHiringType;
+        if (mappedHiringType) {
+          payload.hiringStages = null;
+        }
+      }
+      if (jobData.hiringStages !== undefined && !payload.hiringType) {
+        payload.hiringStages =
+          Array.isArray(jobData.hiringStages) && jobData.hiringStages.length > 0
+            ? jobData.hiringStages
+            : null;
       }
       if (Array.isArray(jobData.skills)) {
         payload.skills = jobData.skills
@@ -284,7 +314,12 @@ export const hrService = {
           details.some((d) =>
             String(d?.message || "").toLowerCase().includes("unexpected fields")
           );
-        if (hasUnexpectedFieldErr && "skills" in payload && !("subCompanyName" in payload)) {
+        if (
+          hasUnexpectedFieldErr &&
+          "skills" in payload &&
+          !("subCompanyName" in payload) &&
+          !("hiringType" in payload)
+        ) {
           const { skills: _omittedSkills, ...legacyPayload } = payload;
           const retryRes = await apiClient.patch<{
             success: boolean;

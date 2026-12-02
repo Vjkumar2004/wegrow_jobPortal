@@ -12,9 +12,9 @@ export function formatCompanySize(size?: string): string | undefined {
 }
 
 import apiClient from "./api";
-import { Job, Company, JobType, WorkMode } from "@/types";
+import { Job, Company, JobType, WorkMode, HiringType } from "@/types";
 import { BackendPublicJob } from "@/types/api";
-import { getCompanyLogoUrl } from "@/lib/utils";
+import { getCompanyLogoUrl, formatSalary } from "@/lib/utils";
 
 export interface JobFilterParams {
   search?: string;
@@ -60,6 +60,19 @@ export function mapWorkModeToFrontend(mode: string): WorkMode {
   }
 }
 
+export function mapHiringTypeToFrontend(type?: string | null): HiringType | undefined {
+  switch (type) {
+    case "TELEPHONIC":
+      return "Telephonic";
+    case "ONLINE":
+      return "Online";
+    case "DIRECT_INTERVIEW":
+      return "Direct Interview";
+    default:
+      return undefined;
+  }
+}
+
 // Map backend job to frontend Job interface
 export function mapBackendJobToFrontend(bj: BackendPublicJob): Job {
   const skills = bj.jobSkills && Array.isArray(bj.jobSkills)
@@ -84,6 +97,7 @@ export function mapBackendJobToFrontend(bj: BackendPublicJob): Job {
     location: bj.location,
     salaryMin: bj.isSalaryDisclosed && bj.salaryMin != null ? Number(bj.salaryMin) : undefined,
     salaryMax: bj.isSalaryDisclosed && bj.salaryMax != null ? Number(bj.salaryMax) : undefined,
+    salaryPeriod: bj.salaryPeriod || "MONTHLY",
     salaryCurrency: bj.salaryCurrency || "INR",
     minExperience: bj.minExperience != null ? Number(bj.minExperience) : 0,
     maxExperience:
@@ -151,6 +165,7 @@ export function mapBackendJobToFrontend(bj: BackendPublicJob): Job {
     })(),
     hasApplied: Boolean((bj as any).hasApplied),
     applicationId: (bj as any).applicationId || undefined,
+    hiringType: mapHiringTypeToFrontend((bj as any).hiringType),
     hiringStages: Array.isArray((bj as any).hiringStages) ? (bj as any).hiringStages : undefined,
     isExternal: Boolean((bj as any).isExternal),
     externalApplyUrl: (bj as any).externalApplyUrl || undefined,
@@ -282,12 +297,17 @@ export const jobsService = {
         location: j.location,
         jobType: j.jobType,
         workMode: j.workMode,
+        hiringType: j.hiringType,
         experience: j.experience,
-        salaryText: j.salaryMin && j.salaryMax
-          ? `₹${(j.salaryMin / 100000).toFixed(1).replace(/\.0$/, "")} - ₹${(j.salaryMax / 100000).toFixed(1).replace(/\.0$/, "")} LPA`
-          : j.salaryMin
-          ? `₹${(j.salaryMin / 100000).toFixed(1).replace(/\.0$/, "")} LPA`
-          : "Not Disclosed",
+        salaryMin: j.salaryMin,
+        salaryMax: j.salaryMax,
+        salaryPeriod: j.salaryPeriod || "MONTHLY",
+        salaryText:
+          j.salaryPeriod === "ANNUAL" && j.salaryMin && j.salaryMin >= 100000
+            ? j.salaryMax
+              ? `₹${(j.salaryMin / 100000).toFixed(1).replace(/\.0$/, "")} - ₹${(j.salaryMax / 100000).toFixed(1).replace(/\.0$/, "")} LPA`
+              : `₹${(j.salaryMin / 100000).toFixed(1).replace(/\.0$/, "")} LPA`
+            : formatSalary(j.salaryMin, j.salaryMax, j.salaryCurrency || "₹", j.salaryPeriod || "MONTHLY"),
         skills: j.skills,
         overflowSkillsCount: Math.max(0, j.skills.length - 3),
         postedAgo: "Recently",

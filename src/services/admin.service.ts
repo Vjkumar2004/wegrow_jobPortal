@@ -108,6 +108,69 @@ export interface PushNotificationHistoryItem {
   createdAt: string;
 }
 
+export interface PartTimeJob {
+  id: string;
+  title: string;
+  companyName?: string | null;
+  category?: string | null;
+  hourlySalary: number;
+  hourlySalaryMax?: number | null;
+  salaryCurrency: string;
+  paymentFrequency?: string | null;
+  hoursPerDay: string;
+  shiftTiming?: string | null;
+  workingDays?: string | null;
+  contactPersonName: string;
+  contactNumber: string;
+  whatsappNumber?: string | null;
+  contactEmail?: string | null;
+  location: string;
+  workMode: "ON_SITE" | "REMOTE" | "HYBRID";
+  vacancies: number;
+  genderPreference?: string | null;
+  ageRequirement?: string | null;
+  qualification?: string | null;
+  languages?: string | null;
+  skills: string[];
+  benefits: string[];
+  description: string;
+  requirements?: string | null;
+  deadline?: string | null;
+  status: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatePartTimeJobPayload {
+  title: string;
+  companyName?: string | null;
+  category?: string | null;
+  hourlySalary: number;
+  hourlySalaryMax?: number | null;
+  salaryCurrency?: string;
+  paymentFrequency?: string | null;
+  hoursPerDay: string;
+  shiftTiming?: string | null;
+  workingDays?: string | null;
+  contactPersonName: string;
+  contactNumber: string;
+  whatsappNumber?: string | null;
+  contactEmail?: string | null;
+  location: string;
+  workMode?: "ON_SITE" | "REMOTE" | "HYBRID";
+  vacancies?: number;
+  genderPreference?: string | null;
+  ageRequirement?: string | null;
+  qualification?: string | null;
+  languages?: string | null;
+  skills?: string[];
+  benefits?: string[];
+  description: string;
+  requirements?: string | null;
+  deadline?: string | null;
+  status?: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED";
+}
+
 export interface AdminReportData {
   totalStudents: number;
   totalCompanies: number;
@@ -628,6 +691,68 @@ export const adminService = {
       payload
     );
     return response.data;
+  },
+
+  // === PART-TIME JOB POSTINGS ===
+  async listPartTimeJobs(params?: {
+    search?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{ items: PartTimeJob[]; total: number; publishedCount: number }> {
+    const queryParams: Record<string, string | number> = {
+      page: params?.page || 1,
+      limit: params?.limit || 50,
+    };
+    if (params?.search?.trim()) queryParams.search = params.search.trim();
+    if (params?.status && params.status !== "ALL") queryParams.status = params.status;
+
+    const response = await apiClient.get<{
+      success: boolean;
+      data: { items: PartTimeJob[]; total: number; publishedCount: number };
+    }>("/admin/part-time-jobs", { params: queryParams });
+
+    return (
+      response.data?.data || {
+        items: [],
+        total: 0,
+        publishedCount: 0,
+      }
+    );
+  },
+
+  async createPartTimeJob(payload: CreatePartTimeJobPayload): Promise<PartTimeJob> {
+    const response = await apiClient.post<{
+      success: boolean;
+      data: { job: PartTimeJob };
+    }>("/admin/part-time-jobs", payload);
+    return response.data.data.job;
+  },
+
+  async updatePartTimeJob(
+    id: string,
+    payload: Partial<CreatePartTimeJobPayload>
+  ): Promise<PartTimeJob> {
+    const response = await apiClient.patch<{
+      success: boolean;
+      data: { job: PartTimeJob };
+    }>(`/admin/part-time-jobs/${id}`, payload);
+    return response.data.data.job;
+  },
+
+  async updatePartTimeJobStatus(
+    id: string,
+    status: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED"
+  ): Promise<PartTimeJob> {
+    const response = await apiClient.patch<{
+      success: boolean;
+      data: { job: PartTimeJob };
+    }>(`/admin/part-time-jobs/${id}/status`, { status });
+    return response.data.data.job;
+  },
+
+  async deletePartTimeJob(id: string): Promise<void> {
+    await apiClient.delete(`/admin/part-time-jobs/${id}`);
   },
 };
 

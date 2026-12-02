@@ -805,7 +805,7 @@ export default function HeroPage() {
               desc="Browse verified campus drives, internships, and full-time vacancies tailored to your branch and career preferences."
               highlights={[
                 "Direct HR & Recruiter inbox",
-                "Filter by CTC & location",
+                "Filter by salary & location",
                 "Instant application confirmation",
               ]}
               accentColor="#FF6B00"

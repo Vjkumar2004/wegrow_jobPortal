@@ -132,7 +132,7 @@ export default function HighPriorityJobMarquee() {
               // Always navigate to the dedicated Job Details page first
               const targetUrl = `/jobs/${job.id}`;
               const isExternal = Boolean(job.isExternal);
-              const salaryText = (job.salaryMin || job.salaryMax) ? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹") : null;
+              const salaryText = (job.salaryMin || job.salaryMax) ? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹", job.salaryPeriod) : null;
 
               return (
                 <div

@@ -2,6 +2,8 @@ export type Role = 'STUDENT' | 'HR' | 'ADMIN';
 
 export type JobType = 'Full Time' | 'Part Time' | 'Internship' | 'Contract' | 'Remote';
 export type WorkMode = 'On-site' | 'Remote' | 'Hybrid';
+export type HiringType = 'Telephonic' | 'Online' | 'Direct Interview';
+export type SalaryPeriod = 'HOURLY' | 'MONTHLY' | 'ANNUAL';
 export type ApplicationStatus = 'Applied' | 'Under Review' | 'Shortlisted' | 'Interview' | 'Selected' | 'Rejected';
 export type InterviewType = 'Technical' | 'HR Discussion' | 'Managerial' | 'Screening';
 export type CompanyApprovalStatus = 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
@@ -39,6 +41,7 @@ export interface Job {
   location: string;
   salaryMin?: number;
   salaryMax?: number;
+  salaryPeriod?: SalaryPeriod;
   salaryCurrency?: string;
   experience: string;
   minExperience?: number;
@@ -52,6 +55,7 @@ export interface Job {
   requirements: string[];
   qualifications?: string[];
   benefits?: string[];
+  hiringType?: HiringType;
   hiringStages?: HiringStage[];
   postedDate: string;
   deadline?: string;
@@ -322,7 +326,11 @@ export interface StudentBrowseJobItem {
   location: string;
   jobType: string;
   workMode: string;
+  hiringType?: HiringType;
   experience: string;
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryPeriod?: SalaryPeriod;
   salaryText: string;
   skills: string[];
   overflowSkillsCount?: number;

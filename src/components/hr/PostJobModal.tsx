@@ -12,8 +12,6 @@ import {
   Code,
   PlusCircle,
   Plus,
-  Trash2,
-  Layers,
   Gift,
   Check,
   Pencil,
@@ -21,7 +19,8 @@ import {
   Building2,
 } from "lucide-react";
 import { hrService } from "@/services/hr.service";
-import { Job, HiringStage } from "@/types";
+import { Job, HiringStage, HiringType } from "@/types";
+import HiringFlowSection, { HiringFlowMode } from "./HiringFlowSection";
 
 const POPULAR_BENEFITS = [
   "Health & Medical Insurance",
@@ -111,15 +110,17 @@ export default function PostJobModal({
   const [skills, setSkills] = useState("React, Node.js, TypeScript, SQL");
   const [location, setLocation] = useState("Bengaluru, Karnataka (Hybrid)");
   const [discloseSalary, setDiscloseSalary] = useState(true);
-  const [salaryMin, setSalaryMin] = useState("650000");
-  const [salaryMax, setSalaryMax] = useState("1200000");
+  const [salaryMin, setSalaryMin] = useState("15000");
+  const [salaryMax, setSalaryMax] = useState("30000");
   const [experience, setExperience] = useState("Fresher (0 - 1 yr)");
   const [jobType, setJobType] = useState("Full Time");
   const [workMode, setWorkMode] = useState("Hybrid");
   const [deadline, setDeadline] = useState("2026-12-30");
   const [openings, setOpenings] = useState("5");
 
-  // Dynamic Hiring Stages / Interview Rounds
+  // Dynamic Hiring Flow (Either Multi-Step Stages OR Single Hiring Type)
+  const [hiringFlowMode, setHiringFlowMode] = useState<HiringFlowMode>("stages");
+  const [hiringType, setHiringType] = useState<HiringType>("Direct Interview");
   const [hiringStages, setHiringStages] = useState<HiringStage[]>(DEFAULT_STAGES);
 
   // Benefits & Perks
@@ -169,11 +170,19 @@ export default function PostJobModal({
       setDeadline(toDateInputValue(initialJob.deadline));
       setOpenings(String(initialJob.openings || 1));
       setSelectedBenefits(initialJob.benefits || []);
-      setHiringStages(
-        initialJob.hiringStages && initialJob.hiringStages.length > 0
-          ? initialJob.hiringStages
-          : DEFAULT_STAGES
-      );
+      if (initialJob.hiringType) {
+        setHiringFlowMode("hiringType");
+        setHiringType(initialJob.hiringType);
+        setHiringStages(DEFAULT_STAGES);
+      } else {
+        setHiringFlowMode("stages");
+        setHiringType("Direct Interview");
+        setHiringStages(
+          initialJob.hiringStages && initialJob.hiringStages.length > 0
+            ? initialJob.hiringStages
+            : DEFAULT_STAGES
+        );
+      }
     } else {
       setTitle("");
       setSubCompanyName("");
@@ -184,8 +193,8 @@ export default function PostJobModal({
       setSkills("React, Node.js, TypeScript, SQL");
       setLocation("Bengaluru, Karnataka (Hybrid)");
       setDiscloseSalary(true);
-      setSalaryMin("650000");
-      setSalaryMax("1200000");
+      setSalaryMin("15000");
+      setSalaryMax("30000");
       setExperience("Fresher (0 - 1 yr)");
       setJobType("Full Time");
       setWorkMode("Hybrid");
@@ -196,6 +205,8 @@ export default function PostJobModal({
         "Flexible Working Hours",
         "Performance Bonus",
       ]);
+      setHiringFlowMode("stages");
+      setHiringType("Direct Interview");
       setHiringStages(DEFAULT_STAGES);
     }
   }, [isOpen, initialJob]);
@@ -213,33 +224,6 @@ export default function PostJobModal({
       };
     }
   }, [isOpen, onClose]);
-
-  const handleAddStage = () => {
-    const nextStepNum = String(hiringStages.length + 1).padStart(2, "0");
-    setHiringStages([
-      ...hiringStages,
-      {
-        step: nextStepNum,
-        title: `Round ${hiringStages.length + 1}`,
-        desc: "Evaluation focus for this round",
-      },
-    ]);
-  };
-
-  const handleRemoveStage = (index: number) => {
-    const filtered = hiringStages.filter((_, idx) => idx !== index);
-    const renumbered = filtered.map((stage, idx) => ({
-      ...stage,
-      step: String(idx + 1).padStart(2, "0"),
-    }));
-    setHiringStages(renumbered);
-  };
-
-  const handleStageChange = (index: number, field: "title" | "desc", value: string) => {
-    const updated = [...hiringStages];
-    updated[index] = { ...updated[index], [field]: value };
-    setHiringStages(updated);
-  };
 
   const handleToggleBenefit = (benefit: string) => {
     if (selectedBenefits.includes(benefit)) {
@@ -275,7 +259,7 @@ export default function PostJobModal({
       !isNaN(parsedMax) &&
       parsedMax < parsedMin
     ) {
-      setErrorMessage("Max CTC cannot be less than Min CTC.");
+      setErrorMessage("Max Monthly Salary cannot be less than Min Monthly Salary.");
       setIsSubmitting(false);
       return;
     }
@@ -295,6 +279,12 @@ export default function PostJobModal({
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const salaryUnchanged =
+      isEditMode &&
+      initialJob &&
+      (initialJob.salaryMin ?? null) === parsedMin &&
+      (initialJob.salaryMax ?? null) === parsedMax;
+
     try {
       if (isEditMode && initialJob) {
         const updated = await hrService.updateJob(initialJob.id, {
@@ -308,6 +298,10 @@ export default function PostJobModal({
           location: location.trim(),
           salaryMin: parsedMin ?? undefined,
           salaryMax: parsedMax ?? undefined,
+          salaryPeriod:
+            salaryUnchanged && initialJob.salaryPeriod === "ANNUAL"
+              ? "ANNUAL"
+              : "MONTHLY",
           isSalaryDisclosed: discloseSalary && (parsedMin !== null || parsedMax !== null),
           experience,
           jobType: jobType as any,
@@ -315,7 +309,9 @@ export default function PostJobModal({
           deadline: deadline ? deadline : (null as any),
           openings: Math.max(1, Number(openings) || 1),
           benefits: selectedBenefits,
-          hiringStages,
+          hiringType: hiringFlowMode === "hiringType" ? hiringType : (null as any),
+          hiringStages:
+            hiringFlowMode === "stages" ? hiringStages : (null as any),
         } as any);
 
         setSuccessMessage("Job opening updated successfully!");
@@ -336,6 +332,7 @@ export default function PostJobModal({
           location: location.trim(),
           salaryMin: parsedMin ?? undefined,
           salaryMax: parsedMax ?? undefined,
+          salaryPeriod: "MONTHLY",
           isSalaryDisclosed: discloseSalary && (parsedMin !== null || parsedMax !== null),
           experience,
           jobType: jobType as any,
@@ -343,7 +340,11 @@ export default function PostJobModal({
           deadline: deadline || undefined,
           openings: Math.max(1, Number(openings) || 1),
           benefits: selectedBenefits,
-          hiringStages: hiringStages.length > 0 ? hiringStages : undefined,
+          hiringType: hiringFlowMode === "hiringType" ? hiringType : undefined,
+          hiringStages:
+            hiringFlowMode === "stages" && hiringStages.length > 0
+              ? hiringStages
+              : undefined,
         });
 
         // Auto-publish so it appears on the student jobs page immediately
@@ -657,13 +658,13 @@ export default function PostJobModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                    Min CTC (₹ / yr)
+                    Min Monthly Salary (₹)
                   </label>
                   <input
                     type="number"
                     min="0"
                     disabled={!discloseSalary}
-                    placeholder={discloseSalary ? "e.g. 300000" : "Not disclosed"}
+                    placeholder={discloseSalary ? "e.g. 15000" : "Not disclosed"}
                     value={discloseSalary ? salaryMin : ""}
                     onChange={(e) => setSalaryMin(e.target.value)}
                     className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] text-xs px-3 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20 disabled:opacity-50"
@@ -672,13 +673,13 @@ export default function PostJobModal({
 
                 <div>
                   <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                    Max CTC (₹ / yr)
+                    Max Monthly Salary (₹)
                   </label>
                   <input
                     type="number"
                     min="0"
                     disabled={!discloseSalary}
-                    placeholder={discloseSalary ? "e.g. 600000" : "Not disclosed"}
+                    placeholder={discloseSalary ? "e.g. 30000" : "Not disclosed"}
                     value={discloseSalary ? salaryMax : ""}
                     onChange={(e) => setSalaryMax(e.target.value)}
                     className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] text-xs px-3 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20 disabled:opacity-50"
@@ -794,81 +795,16 @@ export default function PostJobModal({
               </div>
             </div>
 
-            {/* Section 4: Recruitment Workflow / Interview Rounds */}
-            <div className="space-y-3.5 pt-3 border-t border-[#EEF1F7]">
-              <div className="flex items-center justify-between border-b border-[#EEF1F7] pb-1.5">
-                <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#1E5BE0] flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5" />
-                    4. Recruitment Workflow (Interview Rounds)
-                  </h4>
-                  <p className="text-[10px] text-[#6B7694]">
-                    Define the evaluation rounds &amp; stages for this campus role
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddStage}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E5BE0] bg-[#E8F0FF] hover:bg-[#d8e6ff] px-2.5 py-1 rounded-lg transition cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>Add Round</span>
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
-                {hiringStages.map((stage, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-xl bg-[#F8FAFD] border border-[#EEF1F7] flex items-start sm:items-center gap-2.5 hover:border-[#D0E2FF] transition-all"
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-[#1E5BE0] text-white flex items-center justify-center text-[10px] font-black shrink-0">
-                      {stage.step}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 flex-1 w-full">
-                      <div className="sm:col-span-5">
-                        <label className="block text-[9px] font-bold text-[#6B7694] uppercase tracking-wider mb-0.5">
-                          Round / Stage Title
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={stage.title}
-                          onChange={(e) => handleStageChange(idx, "title", e.target.value)}
-                          placeholder="e.g. Technical Interview"
-                          className="w-full bg-white border border-[#E3E8F0] text-[#0B1F4B] text-xs px-2.5 py-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#1E5BE0]"
-                        />
-                      </div>
-                      <div className="sm:col-span-7">
-                        <label className="block text-[9px] font-bold text-[#6B7694] uppercase tracking-wider mb-0.5">
-                          Focus / Criteria Description
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={stage.desc}
-                          onChange={(e) => handleStageChange(idx, "desc", e.target.value)}
-                          placeholder="e.g. Problem solving & coding round"
-                          className="w-full bg-white border border-[#E3E8F0] text-[#0B1F4B] text-xs px-2.5 py-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#1E5BE0]"
-                        />
-                      </div>
-                    </div>
-
-                    {hiringStages.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveStage(idx)}
-                        className="p-1 text-[#8E9AAC] hover:text-rose-500 hover:bg-rose-50 rounded-lg transition cursor-pointer self-center"
-                        title="Remove this round"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
+            {/* Section 4: Hiring Flow (Choose Any One Option) */}
+            <HiringFlowSection
+              sectionNumber="4"
+              flowMode={hiringFlowMode}
+              onFlowModeChange={setHiringFlowMode}
+              hiringType={hiringType}
+              onHiringTypeChange={setHiringType}
+              hiringStages={hiringStages}
+              onHiringStagesChange={setHiringStages}
+            />
 
             {/* Section 5: Perks & Benefits */}
             <div className="space-y-3.5 pt-3 border-t border-[#EEF1F7]">

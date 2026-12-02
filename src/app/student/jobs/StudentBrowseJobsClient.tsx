@@ -29,6 +29,7 @@ import { StudentBrowseJobsPageData, StudentBrowseJobItem } from "@/types";
 import { jobsService } from "@/services/jobs.service";
 import { studentService } from "@/services/student.service";
 import { getCompanyLogoUrl, getCompanyLogoProxyUrl } from "@/lib/utils";
+import { HiringTypePill } from "@/components/jobs/HiringTypeBadge";
 
 interface StudentBrowseJobsClientProps {
   initialData: StudentBrowseJobsPageData;
@@ -152,11 +153,16 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
     }
   };
 
-  const getSalaryLPA = (text?: string): number => {
-    if (!text) return 0;
-    const match = text.match(/(\d+(\.\d+)?)/g);
-    if (!match || match.length === 0) return 0;
-    return Math.max(...match.map(Number));
+  const getMonthlySalaryRupees = (job: StudentBrowseJobItem): number => {
+    const rawMax = job.salaryMax ?? job.salaryMin;
+    if (rawMax != null && rawMax > 0) {
+      return job.salaryPeriod === "ANNUAL" ? Math.round(rawMax / 12) : rawMax;
+    }
+    if (!job.salaryText) return 0;
+    const nums = job.salaryText.replace(/,/g, "").match(/(\d+(?:\.\d+)?)/g);
+    if (!nums || nums.length === 0) return 0;
+    const val = Math.max(...nums.map(Number));
+    return job.salaryText.toUpperCase().includes("LPA") ? Math.round((val * 100000) / 12) : val;
   };
 
   // Debounced search
@@ -275,10 +281,11 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
       if (selectedExperience === "3+ Years" && !exp.match(/3\+|[345]\s*-\s*|[456789]\+|senior/)) return false;
     }
     if (selectedSalary !== "All") {
-      const lpa = getSalaryLPA(job.salaryText);
-      if (selectedSalary === "3-6" && (lpa < 3 || lpa > 6)) return false;
-      if (selectedSalary === "6-10" && (lpa < 6 || lpa > 10)) return false;
-      if (selectedSalary === "10+" && lpa < 10) return false;
+      const monthly = getMonthlySalaryRupees(job);
+      if (selectedSalary === "0-15k" && (monthly <= 0 || monthly > 15000)) return false;
+      if (selectedSalary === "15k-30k" && (monthly < 15000 || monthly > 30000)) return false;
+      if (selectedSalary === "30k-50k" && (monthly < 30000 || monthly > 50000)) return false;
+      if (selectedSalary === "50k+" && monthly < 50000) return false;
     }
     if (activeQuickFilter) {
       const qf = activeQuickFilter.toLowerCase();
@@ -298,7 +305,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
   });
 
   const sortedFilteredJobs = [...filteredJobs].sort((a, b) => {
-    if (sortBy === "Salary High to Low") return getSalaryLPA(b.salaryText) - getSalaryLPA(a.salaryText);
+    if (sortBy === "Salary High to Low") return getMonthlySalaryRupees(b) - getMonthlySalaryRupees(a);
     if (sortBy === "Relevance" && searchTerm.trim()) {
       const q = searchTerm.trim().toLowerCase();
       return ((b.title.toLowerCase().includes(q) ? 2 : 0) + (b.company.name.toLowerCase().includes(q) ? 1 : 0))
@@ -313,7 +320,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
     selectedJobType !== "All" && { key: "jt", label: selectedJobType, onRemove: () => setSelectedJobType("All") },
     selectedWorkMode !== "All" && { key: "wm", label: selectedWorkMode, onRemove: () => setSelectedWorkMode("All") },
     selectedExperience !== "All" && { key: "exp", label: selectedExperience, onRemove: () => setSelectedExperience("All") },
-    selectedSalary !== "All" && { key: "sal", label: `${selectedSalary} LPA`, onRemove: () => setSelectedSalary("All") },
+    selectedSalary !== "All" && { key: "sal", label: `${selectedSalary}/mo`, onRemove: () => setSelectedSalary("All") },
     activeQuickFilter && { key: "qf", label: activeQuickFilter, onRemove: () => setActiveQuickFilter("") },
   ].filter(Boolean) as Array<{ key: string; label: string; onRemove: () => void }>;
 
@@ -467,7 +474,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
               { icon: <Briefcase className="w-3.5 h-3.5" />, val: selectedJobType, set: setSelectedJobType, opts: [["All","Job Type"],["Full Time","Full Time"],["Internship","Internship"],["Part Time","Part Time"]] },
               { icon: <Clock className="w-3.5 h-3.5" />, val: selectedExperience, set: setSelectedExperience, opts: [["All","Experience"],["0-1 Years","0–1 Years"],["0-2 Years","0–2 Years"],["1-3 Years","1–3 Years"],["3+ Years","3+ Years"]] },
               { icon: <Building2 className="w-3.5 h-3.5" />, val: selectedWorkMode, set: setSelectedWorkMode, opts: [["All","Work Mode"],["On-site","On-site"],["Remote","Remote"],["Hybrid","Hybrid"]] },
-              { icon: <IndianRupee className="w-3.5 h-3.5" />, val: selectedSalary, set: setSelectedSalary, opts: [["All","Salary"],["3-6","3–6 LPA"],["6-10","6–10 LPA"],["10+","10+ LPA"]], span: true },
+              { icon: <IndianRupee className="w-3.5 h-3.5" />, val: selectedSalary, set: setSelectedSalary, opts: [["All","Salary"],["0-15k","Up to ₹15,000/mo"],["15k-30k","₹15,000 – ₹30,000/mo"],["30k-50k","₹30,000 – ₹50,000/mo"],["50k+","₹50,000+/mo"]], span: true },
             ].map(({ icon, val, set, opts, span }, i) => (
               <div key={i} className={`relative ${span ? "col-span-2 sm:col-span-1" : ""}`}>
                 <span className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${val !== "All" ? "text-[#1E5BE0]" : "text-[#9BA5BB]"}`}>{icon}</span>
@@ -617,6 +624,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
                           {m.icon}{m.label}
                         </span>
                       ))}
+                      {job.hiringType && <HiringTypePill hiringType={job.hiringType} variant="soft" />}
                     </div>
 
                     {/* Salary */}

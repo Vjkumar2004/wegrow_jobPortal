@@ -49,7 +49,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { authService } from "@/services/auth.service";
-import { getCompanyLogoUrl, getCompanyLogoProxyUrl, getNameInitials, getAvatarUrl } from "@/lib/utils";
+import { getCompanyLogoUrl, getCompanyLogoProxyUrl, getNameInitials, getAvatarUrl, formatSalary } from "@/lib/utils";
 
 // Application status data for Donut Chart
 const DONUT_DATA = [
@@ -687,7 +687,7 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
                               <Clock className="w-3.5 h-3.5 text-[#6B7694]" /> {job.experience}
                             </span>
                             <span className="flex items-center gap-1.5 font-semibold text-[#0B1F4B]">
-                              <IndianRupee className="w-3.5 h-3.5 text-[#22B573]" /> Rs {job.salaryMin ? (job.salaryMin / 100000).toFixed(0) : "3"} - {job.salaryMax ? (job.salaryMax / 100000).toFixed(0) : "6"} LPA
+                              <IndianRupee className="w-3.5 h-3.5 text-[#22B573]" /> {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹", job.salaryPeriod)}
                             </span>
                           </div>
                         </div>

@@ -40,8 +40,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { applicationsService } from "@/services/applications.service";
 import { studentService } from "@/services/student.service";
 import { jobsService } from "@/services/jobs.service";
-import { getCompanyLogoUrl, getCompanyLogoProxyUrl, getNameInitials } from "@/lib/utils";
+import { getCompanyLogoUrl, getCompanyLogoProxyUrl, getNameInitials, formatSalary } from "@/lib/utils";
 import { ShareJobModal } from "@/components/common/ShareJobModal";
+import { HiringTypePill, HiringTypeProcessCard } from "@/components/jobs/HiringTypeBadge";
 
 interface StudentJobDetailsClientProps {
   job: Job;
@@ -289,16 +290,18 @@ export default function StudentJobDetailsClient({
 
   // Format real salary string
   const formatSalaryText = () => {
-    if (job.salaryMin && job.salaryMax) {
-      const minLPA = (job.salaryMin / 100000).toLocaleString("en-IN", { maximumFractionDigits: 1 });
-      const maxLPA = (job.salaryMax / 100000).toLocaleString("en-IN", { maximumFractionDigits: 1 });
-      return `₹ ${minLPA} - ₹ ${maxLPA} LPA`;
+    if (!job.salaryMin && !job.salaryMax) {
+      return "Competitive Package";
     }
-    if (job.salaryMin) {
+    if (job.salaryPeriod === "ANNUAL" && job.salaryMin && job.salaryMin >= 100000) {
       const minLPA = (job.salaryMin / 100000).toLocaleString("en-IN", { maximumFractionDigits: 1 });
+      if (job.salaryMax) {
+        const maxLPA = (job.salaryMax / 100000).toLocaleString("en-IN", { maximumFractionDigits: 1 });
+        return `₹ ${minLPA} - ₹ ${maxLPA} LPA`;
+      }
       return `₹ ${minLPA} LPA+`;
     }
-    return "Competitive Package";
+    return formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹", job.salaryPeriod || "MONTHLY");
   };
 
   const formattedSalary = formatSalaryText();
@@ -536,6 +539,8 @@ export default function StudentJobDetailsClient({
                 {formattedSalary}
               </span>
 
+              {job.hiringType && <HiringTypePill hiringType={job.hiringType} variant="blue" />}
+
               {job.status === "Published" && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -700,7 +705,9 @@ export default function StudentJobDetailsClient({
             { id: "responsibilities", label: "Responsibilities" },
             { id: "requirements", label: "Requirements" },
             { id: "skills-perks", label: "Skills & Perks" },
-            ...(job.hiringStages && job.hiringStages.length > 0 ? [{ id: "recruitment-workflow", label: "Hiring Workflow" }] : []),
+            ...(job.hiringType || (job.hiringStages && job.hiringStages.length > 0)
+              ? [{ id: "recruitment-workflow", label: "Hiring Workflow" }]
+              : []),
             { id: "company", label: "About Company" },
             { id: "similar", label: `Similar Jobs (${displaySimilar.length})` },
           ].map((tab) => {
@@ -883,8 +890,8 @@ export default function StudentJobDetailsClient({
               )}
             </div>
 
-            {/* Section 5: Campus Hiring Process Timeline (Dynamic from DB) */}
-            {job.hiringStages && job.hiringStages.length > 0 && (
+            {/* Section 5: Campus Hiring Process Timeline / Hiring Type */}
+            {(job.hiringType || (job.hiringStages && job.hiringStages.length > 0)) && (
               <div
                 id="recruitment-workflow"
                 className="bg-white rounded-2xl border border-[#EEF1F7] p-6 lg:p-7 shadow-[0_4px_16px_rgba(11,31,75,0.04)] space-y-5"
@@ -894,29 +901,39 @@ export default function StudentJobDetailsClient({
                     <Layers className="w-5 h-5" strokeWidth={2} />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-[#0B1F4B]">Recruitment Workflow</h2>
-                    <p className="text-xs text-[#8E9AAC]">{job.hiringStages.length}-stage evaluation workflow defined by recruiter</p>
+                    <h2 className="text-lg font-bold text-[#0B1F4B]">
+                      {job.hiringType ? "Hiring Process" : "Recruitment Workflow"}
+                    </h2>
+                    <p className="text-xs text-[#8E9AAC]">
+                      {job.hiringType
+                        ? "Interview mode configured by recruiter"
+                        : `${job.hiringStages!.length}-stage evaluation workflow defined by recruiter`}
+                    </p>
                   </div>
                 </div>
 
-                <div className={`grid grid-cols-1 ${job.hiringStages.length <= 2 ? "sm:grid-cols-2" : job.hiringStages.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4"} gap-3 relative`}>
-                  {job.hiringStages.map((s, idx) => (
-                    <div
-                      key={idx}
-                      className="p-4 rounded-xl bg-[#F8FAFD] border border-[#EEF1F7] hover:border-[#1E5BE0] hover:bg-[#F0F5FF] transition-all relative group"
-                    >
-                      <span className="text-xs font-black text-[#1E5BE0] block mb-1">
-                        STEP {s.step || String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <h4 className="text-sm font-bold text-[#0B1F4B] mb-1">
-                        {s.title}
-                      </h4>
-                      <p className="text-[11px] text-[#6B7694] leading-relaxed">
-                        {s.desc}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                {job.hiringType ? (
+                  <HiringTypeProcessCard hiringType={job.hiringType} />
+                ) : (
+                  <div className={`grid grid-cols-1 ${job.hiringStages!.length <= 2 ? "sm:grid-cols-2" : job.hiringStages!.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4"} gap-3 relative`}>
+                    {job.hiringStages!.map((s, idx) => (
+                      <div
+                        key={idx}
+                        className="p-4 rounded-xl bg-[#F8FAFD] border border-[#EEF1F7] hover:border-[#1E5BE0] hover:bg-[#F0F5FF] transition-all relative group"
+                      >
+                        <span className="text-xs font-black text-[#1E5BE0] block mb-1">
+                          STEP {s.step || String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <h4 className="text-sm font-bold text-[#0B1F4B] mb-1">
+                          {s.title}
+                        </h4>
+                        <p className="text-[11px] text-[#6B7694] leading-relaxed">
+                          {s.desc}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>

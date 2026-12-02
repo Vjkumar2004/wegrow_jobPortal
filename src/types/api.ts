@@ -103,6 +103,8 @@ export interface BackendPublicJob {
   salaryCurrency: string;
   isSalaryDisclosed: boolean;
   benefits: string[];
+  hiringType?: "TELEPHONIC" | "ONLINE" | "DIRECT_INTERVIEW" | null;
+  hiringStages?: Array<{ step: string; title: string; desc?: string }> | null;
   deadline?: string | null;
   status: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED";
   isExternal?: boolean;

@@ -23,6 +23,7 @@ import {
   ChevronDown,
   Settings,
   HelpCircle,
+  Clock,
 } from "lucide-react";
 import { authService } from "@/services/auth.service";
 
@@ -83,6 +84,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     { label: "HR Management", href: "/admin/hr-management", icon: Building2 },
     { label: "Students", href: "/admin/students", icon: GraduationCap },
     { label: "Jobs Moderation", href: "/admin/jobs", icon: Briefcase },
+    { label: "Part-Time Jobs", href: "/admin/part-time-jobs", icon: Clock, badge: "New" },
     { label: "Applications", href: "/admin/applications", icon: FileCheck },
     { label: "Email Dispatcher", href: "/admin/email", icon: Mail },
     { label: "Push Notifications", href: "/admin/notifications", icon: Bell, badge: "New" },

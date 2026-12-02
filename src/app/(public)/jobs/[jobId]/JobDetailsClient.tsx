@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { authService } from "@/services/auth.service";
 import { studentService } from "@/services/student.service";
+import { HiringTypePill, HiringTypeProcessCard } from "@/components/jobs/HiringTypeBadge";
 
 function formatDeadlineDisplay(dateStr?: string): string {
   if (!dateStr) return "Open until filled";
@@ -118,7 +119,7 @@ export default function JobDetailsClient({ job }: { job: Job }) {
     router.push(`/student/jobs/${job.id}?apply=true`);
   };
 
-  const salaryText = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
+  const salaryText = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod);
   const typeLabel = job.jobType.toUpperCase().replace(/\s+/g, "-");
 
   const renderApplyButton = (fullWidth = false) => {
@@ -469,35 +470,39 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                 </div>
               )}
 
-              {/* Hiring Stages */}
-              {job.hiringStages && job.hiringStages.length > 0 && (
+              {/* Hiring Process */}
+              {(job.hiringType || (job.hiringStages && job.hiringStages.length > 0)) && (
                 <div>
                   <h3 className="text-[16px] font-bold text-[#0B1F4B] mb-3 pb-2 border-b border-slate-100 flex items-center gap-2">
                     <Layers className="w-4 h-4 text-[#014E9C]" />
                     <span>Hiring Process</span>
                   </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {job.hiringStages.map((stage, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3.5 rounded-[6px] bg-[#F8FAFC] border border-slate-200/70 flex items-start gap-3"
-                      >
-                        <span className="w-7 h-7 rounded-full bg-[#014E9C] text-white text-[12px] font-bold flex items-center justify-center shrink-0">
-                          {stage.step || idx + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-[14px] font-bold text-[#0B1F4B]">
-                            {stage.title}
+                  {job.hiringType ? (
+                    <HiringTypeProcessCard hiringType={job.hiringType} />
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {job.hiringStages!.map((stage, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3.5 rounded-[6px] bg-[#F8FAFC] border border-slate-200/70 flex items-start gap-3"
+                        >
+                          <span className="w-7 h-7 rounded-full bg-[#014E9C] text-white text-[12px] font-bold flex items-center justify-center shrink-0">
+                            {stage.step || idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[14px] font-bold text-[#0B1F4B]">
+                              {stage.title}
+                            </div>
+                            {stage.desc && (
+                              <p className="text-[12px] text-slate-500 mt-0.5 leading-snug">
+                                {stage.desc}
+                              </p>
+                            )}
                           </div>
-                          {stage.desc && (
-                            <p className="text-[12px] text-slate-500 mt-0.5 leading-snug">
-                              {stage.desc}
-                            </p>
-                          )}
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -551,6 +556,16 @@ export default function JobDetailsClient({ job }: { job: Job }) {
                     {job.applicantsCount || 0} applied
                   </span>
                 </div>
+
+                {job.hiringType && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500 flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-slate-400" />
+                      Hiring Type
+                    </span>
+                    <HiringTypePill hiringType={job.hiringType} variant="soft" />
+                  </div>
+                )}
               </div>
 
               <div className="pt-3 border-t border-slate-100">
