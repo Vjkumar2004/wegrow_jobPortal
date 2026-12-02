@@ -23,12 +23,15 @@ import { authService } from "@/services/auth.service";
 import { authApi } from "@/lib/api/auth.api";
 import { PageLoader } from "@/components/common/PageLoader";
 import { getAvatarUrl } from "@/lib/utils";
+import { Msg91OtpLogin } from "@/components/auth/Msg91OtpLogin";
+import type { ApiResponse, LoginResponseData } from "@/types/api";
 
 function StudentLoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get("redirect") || "/student/dashboard";
 
+  const [loginMethod, setLoginMethod] = useState<"password" | "otp">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -88,6 +91,35 @@ function StudentLoginContent() {
     } finally { setFpLoading(false); }
   };
 
+  const handleAuthSuccess = (res: ApiResponse<LoginResponseData>) => {
+    const loggedUser = res.data?.user;
+    const studentProf = loggedUser?.studentProfile;
+    const resolvedAvatar =
+      loggedUser?.avatarUrl ||
+      loggedUser?.avatar ||
+      studentProf?.avatarUrl ||
+      studentProf?.avatar ||
+      studentProf?.photoUrl ||
+      (studentProf?.id ? getAvatarUrl(studentProf.id) : undefined);
+
+    if (resolvedAvatar && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("avatarUpdated", {
+          detail: { avatarUrl: resolvedAvatar },
+        })
+      );
+    }
+
+    const userRole = loggedUser?.role;
+    if (userRole === "ADMIN") {
+      router.push("/admin/dashboard");
+    } else if (userRole === "HR") {
+      router.push("/hr/dashboard");
+    } else {
+      router.push(redirectUrl);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -99,33 +131,7 @@ function StudentLoginContent() {
         password,
         role: "STUDENT",
       });
-
-      const loggedUser = res.data?.user;
-      const studentProf = loggedUser?.studentProfile;
-      const resolvedAvatar =
-        loggedUser?.avatarUrl ||
-        loggedUser?.avatar ||
-        studentProf?.avatarUrl ||
-        studentProf?.avatar ||
-        studentProf?.photoUrl ||
-        (studentProf?.id ? getAvatarUrl(studentProf.id) : undefined);
-
-      if (resolvedAvatar && typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("avatarUpdated", {
-            detail: { avatarUrl: resolvedAvatar },
-          })
-        );
-      }
-
-      const userRole = loggedUser?.role;
-      if (userRole === "ADMIN") {
-        router.push("/admin/dashboard");
-      } else if (userRole === "HR") {
-        router.push("/hr/dashboard");
-      } else {
-        router.push(redirectUrl);
-      }
+      handleAuthSuccess(res);
     } catch (err: unknown) {
       const errorObj = err as {
         response?: {
@@ -364,7 +370,40 @@ function StudentLoginContent() {
               </div>
             )}
 
-            {/* Form */}
+            {/* Login Method Switcher */}
+            <div className="bg-slate-100 p-1 rounded-xl mb-5 flex items-center">
+              <button
+                type="button"
+                onClick={() => { setLoginMethod("password"); setError(""); }}
+                className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg transition cursor-pointer ${
+                  loginMethod === "password"
+                    ? "bg-white text-[#014E9C] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Email &amp; Password
+              </button>
+              <button
+                type="button"
+                onClick={() => { setLoginMethod("otp"); setError(""); }}
+                className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg transition cursor-pointer ${
+                  loginMethod === "otp"
+                    ? "bg-white text-[#014E9C] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Mobile OTP
+              </button>
+            </div>
+
+            {loginMethod === "otp" ? (
+              <Msg91OtpLogin
+                role="STUDENT"
+                onSuccess={handleAuthSuccess}
+                onError={setError}
+              />
+            ) : (
+            /* Form */
             <form className="space-y-4" onSubmit={handleSubmit}>
               {/* Email Field */}
               <div>
@@ -462,6 +501,7 @@ function StudentLoginContent() {
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
               </Button>
             </form>
+            )}
 
             {/* Alternate Role Redirection */}
             <div className="mt-8 pt-6 border-t border-slate-200/80">

@@ -16,7 +16,6 @@ import {
   Check,
   Pencil,
   GraduationCap,
-  Building2,
 } from "lucide-react";
 import { hrService } from "@/services/hr.service";
 import { Job, HiringStage, HiringType } from "@/types";
@@ -102,7 +101,6 @@ export default function PostJobModal({
 
   // Form states matching rich job portal standards
   const [title, setTitle] = useState("");
-  const [subCompanyName, setSubCompanyName] = useState("");
   const [description, setDescription] = useState("");
   const [responsibilities, setResponsibilities] = useState("");
   const [requirements, setRequirements] = useState("");
@@ -149,7 +147,6 @@ export default function PostJobModal({
 
     if (initialJob) {
       setTitle(initialJob.title || "");
-      setSubCompanyName(initialJob.subCompanyName || "");
       setDescription(initialJob.description || "");
       setResponsibilities((initialJob.responsibilities || []).join("\n"));
       setRequirements((initialJob.requirements || []).join("\n"));
@@ -185,7 +182,6 @@ export default function PostJobModal({
       }
     } else {
       setTitle("");
-      setSubCompanyName("");
       setDescription("");
       setResponsibilities("");
       setRequirements("");
@@ -289,7 +285,6 @@ export default function PostJobModal({
       if (isEditMode && initialJob) {
         const updated = await hrService.updateJob(initialJob.id, {
           title: title.trim(),
-          subCompanyName: subCompanyName.trim(),
           description: description.trim(),
           responsibilities: parsedResponsibilities,
           requirements: parsedRequirements,
@@ -323,7 +318,6 @@ export default function PostJobModal({
       } else {
         const created = await hrService.createJob({
           title: title.trim(),
-          subCompanyName: subCompanyName.trim() || undefined,
           description: description.trim(),
           responsibilities: parsedResponsibilities,
           requirements: parsedRequirements,
@@ -508,38 +502,19 @@ export default function PostJobModal({
                 1. Role Title &amp; Core Specs
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                    Job Opening Title <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    minLength={3}
-                    placeholder="e.g. Sales Executive / Software Engineer"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] placeholder-[#6B7694] text-xs px-3.5 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                    Sub Company <span className="text-[10px] font-normal text-[#6B7694]">(Optional hiring client)</span>
-                  </label>
-                  <div className="relative">
-                    <Building2 className="w-3.5 h-3.5 text-[#6B7694] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      maxLength={150}
-                      placeholder="e.g. Krishna Yamaha"
-                      value={subCompanyName}
-                      onChange={(e) => setSubCompanyName(e.target.value)}
-                      className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] placeholder-[#6B7694] text-xs pl-9 pr-3 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
-                    />
-                  </div>
-                </div>
+              <div>
+                <label className="block font-semibold text-[#0B1F4B] mb-1.5">
+                  Job Opening Title <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  placeholder="e.g. Sales Executive / Software Engineer"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] placeholder-[#6B7694] text-xs px-3.5 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">

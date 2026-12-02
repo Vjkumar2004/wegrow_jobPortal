@@ -12,7 +12,6 @@ import {
   Clock,
   IndianRupee,
   Calendar,
-  Building2,
   Users,
   Code,
   FileText,
@@ -45,7 +44,6 @@ export default function CreateJobPage() {
 
   // Form states matching rich job portal standards
   const [title, setTitle] = useState("");
-  const [subCompanyName, setSubCompanyName] = useState("");
   const [description, setDescription] = useState("");
   const [responsibilities, setResponsibilities] = useState("");
   const [requirements, setRequirements] = useState("");
@@ -100,7 +98,6 @@ export default function CreateJobPage() {
     try {
       const created = await hrService.createJob({
         title,
-        subCompanyName: subCompanyName.trim() || undefined,
         description,
         responsibilities: responsibilities.split("\n").filter(Boolean),
         requirements: requirements.split("\n").filter(Boolean),
@@ -219,37 +216,18 @@ export default function CreateJobPage() {
             1. Role Title & Core Specifications
           </h3>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
-                Job Opening Title <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Graduate Software Engineer (Fresher 2026)"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] placeholder-[#6B7694] text-sm px-4 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
-                Sub Company <span className="text-[11px] font-normal text-[#6B7694]">(Optional hiring client)</span>
-              </label>
-              <div className="relative">
-                <Building2 className="w-4 h-4 text-[#6B7694] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  maxLength={150}
-                  placeholder="e.g. Krishna Yamaha"
-                  value={subCompanyName}
-                  onChange={(e) => setSubCompanyName(e.target.value)}
-                  className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] placeholder-[#6B7694] text-sm pl-10 pr-4 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
-                />
-              </div>
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
+              Job Opening Title <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Graduate Software Engineer (Fresher 2026)"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] placeholder-[#6B7694] text-sm px-4 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

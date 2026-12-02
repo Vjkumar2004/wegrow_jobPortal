@@ -48,6 +48,53 @@ export interface ResendVerificationPayload {
   email: string;
 }
 
+export interface VerifyMsg91OtpPayload {
+  accessToken: string;
+  role?: "STUDENT" | "HR";
+  name?: string;
+  email?: string;
+}
+
+function persistAuthSession(data?: LoginResponseData) {
+  if (!data?.tokens?.accessToken) return;
+  setAuthTokens(data.tokens.accessToken, data.tokens.refreshToken);
+  if (typeof window === "undefined") return;
+
+  const student = data.user?.studentProfile;
+  const hr = data.user?.hrProfile;
+  const avatarUrl =
+    data.user?.avatarUrl ||
+    data.user?.avatar ||
+    student?.avatarUrl ||
+    student?.avatar ||
+    student?.photoUrl ||
+    hr?.avatarUrl ||
+    hr?.avatar ||
+    (data.user?.role === "HR" && data.user?.id ? `${API_BASE_URL}/media/hr-avatar/${data.user.id}` : null) ||
+    (data.user?.role === "STUDENT" && (student?.id || data.user?.id) ? `${API_BASE_URL}/media/avatar/${student?.id || data.user.id}` : null);
+
+  const userWithRole = {
+    ...data.user,
+    avatarUrl: avatarUrl || data.user?.avatarUrl,
+    avatar: avatarUrl || data.user?.avatar,
+    token: data.tokens.accessToken,
+  };
+  if (userWithRole.hrProfile?.company?.id) {
+    userWithRole.hrProfile.company.logoUrl = `${API_BASE_URL}/media/company-logo/${userWithRole.hrProfile.company.id}`;
+  }
+  localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userWithRole));
+  if (avatarUrl && data.user?.id) {
+    if (data.user.role === "STUDENT") {
+      localStorage.setItem(`wegrow_student_avatar_${data.user.id}`, avatarUrl);
+      localStorage.setItem("wegrow_student_avatar", avatarUrl);
+    } else {
+      localStorage.setItem(`wegrow_hr_avatar_${data.user.id}`, avatarUrl);
+      localStorage.setItem("wegrow_hr_avatar", avatarUrl);
+    }
+    window.dispatchEvent(new CustomEvent("avatarUpdated", { detail: { avatarUrl } }));
+  }
+}
+
 export const authApi = {
   /**
    * Register user (STUDENT or HR)
@@ -107,46 +154,26 @@ export const authApi = {
       ...(payload.role ? { role: payload.role } : {}),
     });
 
-    const data = response.data?.data;
-    if (data?.tokens?.accessToken) {
-      setAuthTokens(data.tokens.accessToken, data.tokens.refreshToken);
-      if (typeof window !== "undefined") {
-        const student = data.user?.studentProfile;
-        const hr = data.user?.hrProfile;
-        const avatarUrl =
-          data.user?.avatarUrl ||
-          data.user?.avatar ||
-          student?.avatarUrl ||
-          student?.avatar ||
-          student?.photoUrl ||
-          hr?.avatarUrl ||
-          hr?.avatar ||
-          (data.user?.role === "HR" && data.user?.id ? `${API_BASE_URL}/media/hr-avatar/${data.user.id}` : null) ||
-          (data.user?.role === "STUDENT" && (student?.id || data.user?.id) ? `${API_BASE_URL}/media/avatar/${student?.id || data.user.id}` : null);
+    persistAuthSession(response.data?.data);
+    return response.data;
+  },
 
-        const userWithRole = {
-          ...data.user,
-          avatarUrl: avatarUrl || data.user?.avatarUrl,
-          avatar: avatarUrl || data.user?.avatar,
-          token: data.tokens.accessToken,
-        };
-        if (userWithRole.hrProfile?.company?.id) {
-          userWithRole.hrProfile.company.logoUrl = `${API_BASE_URL}/media/company-logo/${userWithRole.hrProfile.company.id}`;
-        }
-        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userWithRole));
-        if (avatarUrl && data.user?.id) {
-          if (data.user.role === "STUDENT") {
-            localStorage.setItem(`wegrow_student_avatar_${data.user.id}`, avatarUrl);
-            localStorage.setItem("wegrow_student_avatar", avatarUrl);
-          } else {
-            localStorage.setItem(`wegrow_hr_avatar_${data.user.id}`, avatarUrl);
-            localStorage.setItem("wegrow_hr_avatar", avatarUrl);
-          }
-          window.dispatchEvent(new CustomEvent("avatarUpdated", { detail: { avatarUrl } }));
-        }
-      }
-    }
+  /**
+   * Verify MSG91 OTP Widget access token on the backend and start user session
+   */
+  async verifyMsg91Otp(
+    payload: VerifyMsg91OtpPayload
+  ): Promise<ApiResponse<LoginResponseData & { verifiedPhone?: string; isNewUser?: boolean }>> {
+    const response = await apiClient.post<
+      ApiResponse<LoginResponseData & { verifiedPhone?: string; isNewUser?: boolean }>
+    >("/auth/otp/verify", {
+      accessToken: payload.accessToken,
+      ...(payload.role ? { role: payload.role } : {}),
+      ...(payload.name ? { name: payload.name.trim() } : {}),
+      ...(payload.email ? { email: payload.email.trim().toLowerCase() } : {}),
+    });
 
+    persistAuthSession(response.data?.data);
     return response.data;
   },
 

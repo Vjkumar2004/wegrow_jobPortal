@@ -149,11 +149,6 @@ export default function HRJobDetailPageClient({ job: initialJob }: HRJobDetailPa
               <p className="text-xs text-[#6B7694] font-medium mt-1">
                 {job.company?.name || "Corporate Partner"} • Posted {formatDate(job.postedDate)}
               </p>
-              {job.subCompanyName && (
-                <p className="text-xs text-[#6B7694] font-medium mt-0.5">
-                  Hiring for: <span className="font-semibold text-[#0B1F4B]">{job.subCompanyName}</span>
-                </p>
-              )}
             </div>
           </div>
 
@@ -330,11 +325,6 @@ export default function HRJobDetailPageClient({ job: initialJob }: HRJobDetailPa
             </h2>
             <div className="bg-[#F8FAFD] p-5 rounded-xl border border-[#EEF1F7] text-xs text-[#2D3748] space-y-1.5">
               <p className="font-bold text-[#0B1F4B] text-sm">{job.company.name}</p>
-              {job.subCompanyName && (
-                <p className="text-[#6B7694]">
-                  Hiring for: <span className="font-semibold text-[#0B1F4B]">{job.subCompanyName}</span>
-                </p>
-              )}
               <p className="text-[#6B7694]">
                 {job.company.location || job.location} • {job.company.industry || "Information Technology"}
               </p>

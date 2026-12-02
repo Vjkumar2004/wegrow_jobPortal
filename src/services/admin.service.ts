@@ -171,6 +171,132 @@ export interface CreatePartTimeJobPayload {
   status?: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED";
 }
 
+export interface SubCompanyJob {
+  id: string;
+  companyId: string;
+  title: string;
+  slug: string;
+  description: string;
+  responsibilities?: string | null;
+  requirements?: string | null;
+  eligibility?: string | null;
+  employmentType: "FULL_TIME" | "PART_TIME" | "INTERNSHIP" | "CONTRACT" | "REMOTE";
+  workMode: "ON_SITE" | "REMOTE" | "HYBRID";
+  location: string;
+  openings: number;
+  minExperience: number;
+  maxExperience?: number | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  salaryPeriod: "HOURLY" | "MONTHLY" | "ANNUAL";
+  salaryCurrency: string;
+  isSalaryDisclosed: boolean;
+  hiringType?: "TELEPHONIC" | "ONLINE" | "DIRECT_INTERVIEW" | null;
+  hiringStages?: Array<{ step: string; title: string; desc?: string }> | null;
+  benefits: string[];
+  deadline?: string | null;
+  status: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED";
+  applicantsCount: number;
+  createdAt: string;
+  updatedAt: string;
+  company: {
+    id: string;
+    name: string;
+    slug: string;
+    logoUrl?: string | null;
+    logoStorageKey?: string | null;
+    industry?: string | null;
+    location?: string | null;
+    about?: string | null;
+    website?: string | null;
+  };
+  jobSkills?: Array<{
+    isRequired: boolean;
+    skill: { id: string; name: string };
+  }>;
+}
+
+export interface CreateSubCompanyJobPayload {
+  companyName: string;
+  companyLogoStorageKey?: string | null;
+  companyLogoUrl?: string | null;
+  companyIndustry?: string | null;
+  companyAbout?: string | null;
+  companyWebsite?: string | null;
+  title: string;
+  location: string;
+  description: string;
+  responsibilities?: string | null;
+  requirements?: string | null;
+  eligibility?: string | null;
+  employmentType?: "FULL_TIME" | "PART_TIME" | "INTERNSHIP" | "CONTRACT" | "REMOTE";
+  workMode?: "ON_SITE" | "REMOTE" | "HYBRID";
+  openings?: number;
+  minExperience?: number;
+  maxExperience?: number | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  isSalaryDisclosed?: boolean;
+  hiringType?: "TELEPHONIC" | "ONLINE" | "DIRECT_INTERVIEW" | null;
+  hiringStages?: Array<{ step: string; title: string; desc?: string }> | null;
+  benefits?: string[];
+  skills?: string[];
+  deadline?: string | null;
+  status?: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED";
+}
+
+export interface ExistingSubCompanyOption {
+  id: string;
+  name: string;
+  slug: string;
+  logoStorageKey?: string | null;
+  logoUrl?: string | null;
+  industry?: string | null;
+  location?: string | null;
+  about?: string | null;
+  website?: string | null;
+  isSubCompany: boolean;
+  jobsCount: number;
+}
+
+export interface LegacySubCompanyJob extends SubCompanyJob {
+  subCompanyName: string;
+  matchedSubCompany?: {
+    name: string;
+    logoStorageKey?: string | null;
+    logoUrl?: string | null;
+    industry?: string | null;
+    about?: string | null;
+    website?: string | null;
+  } | null;
+}
+
+export interface SubCompanyApplicationItem {
+  id: string;
+  jobId: string;
+  studentId: string;
+  jobTitle: string;
+  jobLocation: string;
+  hiringType?: "TELEPHONIC" | "ONLINE" | "DIRECT_INTERVIEW" | null;
+  companyId: string;
+  companyName: string;
+  companyLogoUrl?: string | null;
+  applicantName: string;
+  applicantEmail: string;
+  applicantPhone: string;
+  college: string;
+  degree: string;
+  branch: string;
+  graduationYear?: number | null;
+  cgpa?: number | null;
+  resumeId: string;
+  resumeFileName: string;
+  coverLetter?: string | null;
+  status: string;
+  statusLabel: string;
+  appliedAt: string;
+}
+
 export interface AdminReportData {
   totalStudents: number;
   totalCompanies: number;
@@ -753,6 +879,175 @@ export const adminService = {
 
   async deletePartTimeJob(id: string): Promise<void> {
     await apiClient.delete(`/admin/part-time-jobs/${id}`);
+  },
+
+  // === SUB-COMPANY JOBS & DEDICATED APPLICATIONS ===
+  async uploadSubCompanyLogo(file: File): Promise<{
+    logoStorageKey: string;
+    previewUrl: string;
+    fileName: string;
+  }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await apiClient.post<{
+      success: boolean;
+      data: { logoStorageKey: string; previewUrl: string; fileName: string };
+    }>("/admin/sub-company-jobs/logo", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return response.data.data;
+  },
+
+  async listSubCompanyJobs(params?: {
+    search?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    items: SubCompanyJob[];
+    total: number;
+    publishedCount: number;
+    totalApplicationsCount: number;
+    legacyCount?: number;
+  }> {
+    const queryParams: Record<string, string | number> = {
+      page: params?.page || 1,
+      limit: params?.limit || 50,
+    };
+    if (params?.search?.trim()) queryParams.search = params.search.trim();
+    if (params?.status && params.status !== "ALL") queryParams.status = params.status;
+
+    const response = await apiClient.get<{
+      success: boolean;
+      data: {
+        items: SubCompanyJob[];
+        total: number;
+        publishedCount: number;
+        totalApplicationsCount: number;
+        legacyCount?: number;
+      };
+    }>("/admin/sub-company-jobs", { params: queryParams });
+
+    return (
+      response.data?.data || {
+        items: [],
+        total: 0,
+        publishedCount: 0,
+        totalApplicationsCount: 0,
+        legacyCount: 0,
+      }
+    );
+  },
+
+  async listLegacySubCompanyJobs(search?: string): Promise<{
+    items: LegacySubCompanyJob[];
+    total: number;
+  }> {
+    const response = await apiClient.get<{
+      success: boolean;
+      data: { items: LegacySubCompanyJob[]; total: number };
+    }>("/admin/sub-company-jobs/legacy", {
+      params: search?.trim() ? { search: search.trim() } : undefined,
+    });
+    return response.data?.data || { items: [], total: 0 };
+  },
+
+  async listExistingSubCompanies(search?: string): Promise<ExistingSubCompanyOption[]> {
+    const queryParams: Record<string, string> = {};
+    if (search?.trim()) queryParams.search = search.trim();
+    const response = await apiClient.get<{
+      success: boolean;
+      data: { items: ExistingSubCompanyOption[] };
+    }>("/admin/sub-company-jobs/companies", { params: queryParams });
+    return response.data?.data?.items || [];
+  },
+
+  async createSubCompanyJob(payload: CreateSubCompanyJobPayload): Promise<SubCompanyJob> {
+    const response = await apiClient.post<{
+      success: boolean;
+      data: { job: SubCompanyJob };
+    }>("/admin/sub-company-jobs", payload);
+    return response.data.data.job;
+  },
+
+  async updateSubCompanyJob(
+    jobId: string,
+    payload: Partial<CreateSubCompanyJobPayload> & { applyToAllSameSubCompany?: boolean }
+  ): Promise<SubCompanyJob> {
+    const response = await apiClient.patch<{
+      success: boolean;
+      data: { job: SubCompanyJob };
+    }>(`/admin/sub-company-jobs/${jobId}`, payload);
+    return response.data.data.job;
+  },
+
+  async updateSubCompanyJobStatus(
+    jobId: string,
+    status: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED"
+  ): Promise<void> {
+    await apiClient.patch(`/admin/sub-company-jobs/${jobId}/status`, { status });
+  },
+
+  async deleteSubCompanyJob(jobId: string): Promise<void> {
+    await apiClient.delete(`/admin/sub-company-jobs/${jobId}`);
+  },
+
+  async listSubCompanyApplications(params?: {
+    search?: string;
+    status?: string;
+    jobId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    items: SubCompanyApplicationItem[];
+    total: number;
+    stats: { total: number; shortlisted: number; interview: number; selected: number };
+  }> {
+    const queryParams: Record<string, string | number> = {
+      page: params?.page || 1,
+      limit: params?.limit || 50,
+    };
+    if (params?.search?.trim()) queryParams.search = params.search.trim();
+    if (params?.status && params.status !== "ALL") queryParams.status = params.status;
+    if (params?.jobId) queryParams.jobId = params.jobId;
+
+    const response = await apiClient.get<{
+      success: boolean;
+      data: {
+        items: SubCompanyApplicationItem[];
+        total: number;
+        stats: { total: number; shortlisted: number; interview: number; selected: number };
+      };
+    }>("/admin/sub-company-jobs/applications", { params: queryParams });
+
+    return (
+      response.data?.data || {
+        items: [],
+        total: 0,
+        stats: { total: 0, shortlisted: 0, interview: 0, selected: 0 },
+      }
+    );
+  },
+
+  async updateSubCompanyApplicationStatus(
+    applicationId: string,
+    status: "UNDER_REVIEW" | "SHORTLISTED" | "INTERVIEW" | "SELECTED" | "REJECTED",
+    note?: string
+  ): Promise<void> {
+    await apiClient.patch(`/admin/sub-company-jobs/applications/${applicationId}/status`, {
+      status,
+      note,
+    });
+  },
+
+  async getSubCompanyCandidateResumeDownloadUrl(
+    resumeId: string
+  ): Promise<{ downloadUrl: string; fileName: string }> {
+    const response = await apiClient.get<{
+      success: boolean;
+      data: { downloadUrl: string; fileName: string };
+    }>(`/admin/sub-company-jobs/resumes/${resumeId}/download`);
+    return response.data.data;
   },
 };
 
