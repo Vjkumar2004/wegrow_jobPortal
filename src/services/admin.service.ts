@@ -1,7 +1,8 @@
 import apiClient from "./api";
-import { Company, Job, Application, StudentAdmin } from "@/types";
+import { Company, CompanyPlanTier, Job, Application, StudentAdmin } from "@/types";
 import { mapBackendJobToFrontend, jobsService } from "./jobs.service";
 import { getCompanyLogoProxyUrl, getAvatarUrl } from "@/lib/utils";
+import { buildCompanyPlanSummaryFromRecord } from "@/lib/planEntitlements";
 
 export interface AuditLog {
   id: string;
@@ -171,6 +172,21 @@ export interface CreatePartTimeJobPayload {
   status?: "DRAFT" | "PUBLISHED" | "PAUSED" | "CLOSED";
 }
 
+export interface UpdateCompanyPlanPayload {
+  planTier: CompanyPlanTier;
+  resetCycle?: boolean;
+  maxJobPosts?: number;
+  maxCandidateCredits?: number;
+  validityDays?: number;
+}
+
+export type CompanySizeOption =
+  | "SIZE_1_10"
+  | "SIZE_11_50"
+  | "SIZE_51_200"
+  | "SIZE_201_500"
+  | "SIZE_500_PLUS";
+
 export interface SubCompanyJob {
   id: string;
   companyId: string;
@@ -206,6 +222,7 @@ export interface SubCompanyJob {
     logoUrl?: string | null;
     logoStorageKey?: string | null;
     industry?: string | null;
+    companySize?: CompanySizeOption | null;
     location?: string | null;
     about?: string | null;
     website?: string | null;
@@ -221,6 +238,7 @@ export interface CreateSubCompanyJobPayload {
   companyLogoStorageKey?: string | null;
   companyLogoUrl?: string | null;
   companyIndustry?: string | null;
+  companySize?: CompanySizeOption | null;
   companyAbout?: string | null;
   companyWebsite?: string | null;
   title: string;
@@ -252,6 +270,7 @@ export interface ExistingSubCompanyOption {
   logoStorageKey?: string | null;
   logoUrl?: string | null;
   industry?: string | null;
+  companySize?: CompanySizeOption | null;
   location?: string | null;
   about?: string | null;
   website?: string | null;
@@ -266,6 +285,7 @@ export interface LegacySubCompanyJob extends SubCompanyJob {
     logoStorageKey?: string | null;
     logoUrl?: string | null;
     industry?: string | null;
+    companySize?: CompanySizeOption | null;
     about?: string | null;
     website?: string | null;
   } | null;
@@ -318,6 +338,88 @@ export interface PaginatedResult<T> {
   totalPages: number;
 }
 
+const COMPANY_SIZE_LABELS: Record<string, string> = {
+  SIZE_1_10: "1-10 Employees",
+  SIZE_11_50: "11-50 Employees",
+  SIZE_51_200: "51-200 Employees",
+  SIZE_201_500: "201-500 Employees",
+  SIZE_500_PLUS: "500+ Employees",
+  SIZE_501_1000: "501-1,000 Employees",
+  SIZE_1000_PLUS: "1,000+ Employees",
+};
+
+function mapBackendCompanyToFrontend(c: any): Company {
+  const hr = c.hrProfiles?.[0];
+  const rawSize = typeof c.companySize === "string" ? c.companySize : "";
+  const formattedSize = COMPANY_SIZE_LABELS[rawSize] || rawSize || "50 - 200 employees";
+
+  return {
+    id: c.id,
+    name: c.name,
+    logo: c.id ? getCompanyLogoProxyUrl(c.id) : (c.logoUrl || ""),
+    description: c.about || "",
+    website: c.website || "",
+    industry: c.industry || "Technology",
+    companyType: c.companyType || undefined,
+    location: c.location || "India",
+    registeredAddress: c.registeredAddress || undefined,
+    city: c.city || undefined,
+    state: c.state || undefined,
+    pincode: c.pincode || undefined,
+    gstNumber: c.gstNumber || undefined,
+    panNumber: c.panNumber || undefined,
+    registrationNumber: c.registrationNumber || undefined,
+    kycDocumentType: c.kycDocumentType || undefined,
+    kycDocumentName: c.kycDocumentName || undefined,
+    kycSubmittedAt: c.kycSubmittedAt || undefined,
+    hasKycDocument: Boolean(c.hasKycDocument || c.kycDocumentStorageKey),
+    size: formattedSize,
+    about: c.about || "",
+    status:
+      c.approvalStatus === "APPROVED"
+        ? "Approved"
+        : c.approvalStatus === "REJECTED"
+        ? "Rejected"
+        : c.approvalStatus === "SUSPENDED"
+        ? "Suspended"
+        : "Pending",
+    activeJobsCount: c._count?.jobs || 0,
+    joinedDate: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "N/A",
+    tagline: c.tagline,
+    culture: c.culture,
+    hrEmail: c.hrEmail || hr?.officialEmail || hr?.user?.email,
+    hrPhone: c.hrPhone || hr?.phone,
+    hrDesignation: c.hrDesignation || hr?.designation,
+    hrWhatsapp: c.hrWhatsapp || hr?.whatsappNumber,
+    hrAlternatePhone: c.hrAlternatePhone || hr?.alternatePhone,
+    recruiterName: c.hrContact || hr?.fullName,
+    rejectionReason: c.rejectionReason,
+    planTier: (c.planSummary?.planTier || c.planTier || "FREE") as CompanyPlanTier,
+    planSummary: buildCompanyPlanSummaryFromRecord(c),
+  };
+}
+
+function extractPaginationMeta(
+  d: any,
+  fallbackCount: number,
+  limit: number
+): { total: number; totalPages: number } {
+  const p = d?.pagination;
+  const total =
+    typeof p?.total === "number"
+      ? p.total
+      : typeof d?.total === "number"
+      ? d.total
+      : fallbackCount;
+  const totalPages =
+    typeof p?.totalPages === "number"
+      ? p.totalPages
+      : typeof d?.totalPages === "number"
+      ? d.totalPages
+      : Math.max(1, Math.ceil(total / limit));
+  return { total, totalPages };
+}
+
 export const adminService = {
   /**
    * GET /api/v1/admin/companies (Paginated, default limit: 10)
@@ -330,40 +432,28 @@ export const adminService = {
       if (params?.status) queryParams.status = params.status;
       if (params?.search) queryParams.search = params.search;
 
-      const response = await apiClient.get<{ success: boolean; data: { items: any[]; total?: number; page?: number; limit?: number; totalPages?: number } }>(
-        "/admin/companies",
-        { params: queryParams }
-      );
+      const response = await apiClient.get<{
+        success: boolean;
+        data: {
+          items: any[];
+          total?: number;
+          page?: number;
+          limit?: number;
+          totalPages?: number;
+          pagination?: { page?: number; limit?: number; total?: number; totalPages?: number };
+        };
+      }>("/admin/companies", { params: queryParams });
       const d = response.data?.data;
       const rawItems = Array.isArray(d?.items) ? d.items : Array.isArray(d) ? d : [];
-      const items: Company[] = rawItems.map((c) => ({
-        id: c.id,
-        name: c.name,
-        logo: c.id ? getCompanyLogoProxyUrl(c.id) : (c.logoUrl || ""),
-        description: c.about || "",
-        website: c.website || "",
-        industry: c.industry || "Technology",
-        location: c.location || "India",
-        size: c.companySize || "50 - 200 employees",
-        about: c.about || "",
-        status: c.approvalStatus === "APPROVED" ? "Approved" : c.approvalStatus === "REJECTED" ? "Rejected" : c.approvalStatus === "SUSPENDED" ? "Suspended" : "Pending",
-        activeJobsCount: c._count?.jobs || 0,
-        joinedDate: new Date(c.createdAt).toLocaleDateString(),
-        tagline: c.tagline,
-        culture: c.culture,
-        hrEmail: c.hrProfiles?.[0]?.user?.email || c.hrEmail,
-        hrPhone: c.hrProfiles?.[0]?.phone || c.hrPhone,
-        recruiterName: c.hrProfiles?.[0]?.fullName,
-        rejectionReason: c.rejectionReason,
-      }));
+      const items: Company[] = rawItems.map(mapBackendCompanyToFrontend);
 
-      const total = typeof d?.total === "number" ? d.total : items.length;
+      const { total, totalPages } = extractPaginationMeta(d, items.length, limit);
       return {
         items,
         total,
         page,
         limit,
-        totalPages: typeof d?.totalPages === "number" ? d.totalPages : Math.max(1, Math.ceil(total / limit)),
+        totalPages,
       };
     } catch {
       return { items: [], total: 0, page: 1, limit: 10, totalPages: 1 };
@@ -371,9 +461,43 @@ export const adminService = {
   },
 
   /**
+   * GET /api/v1/admin/companies/:companyId
+   */
+  async getCompanyById(companyId: string): Promise<Company | null> {
+    try {
+      const response = await apiClient.get<{
+        success: boolean;
+        data?: { company?: any };
+      }>(`/admin/companies/${companyId}`);
+      const c = response.data?.data?.company;
+      return c ? mapBackendCompanyToFrontend(c) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * GET /api/v1/admin/companies/:companyId/kyc-document
+   */
+  async getCompanyKycDocumentUrl(companyId: string): Promise<{
+    downloadUrl: string | null;
+    fileName?: string | null;
+    documentType?: string | null;
+  }> {
+    const response = await apiClient.get<{
+      success: boolean;
+      data?: { downloadUrl: string | null; fileName?: string | null; documentType?: string | null };
+    }>(`/admin/companies/${companyId}/kyc-document`);
+    return response.data?.data || { downloadUrl: null };
+  },
+
+  /**
    * PATCH /api/v1/admin/companies/:companyId/approve | suspend | reactivate
    */
-  async updateCompanyStatus(companyId: string, status: "Approved" | "Suspended" | "Pending"): Promise<boolean> {
+  async updateCompanyStatus(
+    companyId: string,
+    status: "Approved" | "Suspended" | "Pending" | "Reactivated"
+  ): Promise<boolean> {
     try {
       if (status === "Approved") {
         await apiClient.patch(`/admin/companies/${companyId}/approve`);
@@ -400,6 +524,21 @@ export const adminService = {
     } catch (err) {
       throw err;
     }
+  },
+
+  /**
+   * PATCH /api/v1/admin/companies/:companyId/plan
+   */
+  async updateCompanyPlan(
+    companyId: string,
+    payload: UpdateCompanyPlanPayload
+  ): Promise<Company | null> {
+    const response = await apiClient.patch<{
+      success: boolean;
+      data?: { company?: any };
+    }>(`/admin/companies/${companyId}/plan`, payload);
+    const updated = response.data?.data?.company;
+    return updated ? mapBackendCompanyToFrontend(updated) : null;
   },
 
   /**
@@ -475,13 +614,14 @@ export const adminService = {
       }));
 
       const isSearching = Boolean(params?.search && params.search.trim());
-      const total = isSearching ? items.length : (typeof d?.total === "number" ? d.total : items.length);
+      const meta = extractPaginationMeta(d, items.length, limit);
+      const total = isSearching ? items.length : meta.total;
       return {
         items,
         total,
         page: isSearching ? 1 : page,
         limit,
-        totalPages: isSearching ? Math.max(1, Math.ceil(items.length / limit)) : (typeof d?.totalPages === "number" ? d.totalPages : Math.max(1, Math.ceil(total / limit))),
+        totalPages: isSearching ? Math.max(1, Math.ceil(items.length / limit)) : meta.totalPages,
       };
     } catch {
       return { items: [], total: 0, page: 1, limit: 10, totalPages: 1 };
@@ -502,13 +642,14 @@ export const adminService = {
   /**
    * GET /api/v1/admin/jobs (Paginated, default limit: 10)
    */
-  async getJobs(params?: { page?: number; limit?: number; status?: string; search?: string }): Promise<PaginatedResult<Job>> {
+  async getJobs(params?: { page?: number; limit?: number; status?: string; search?: string; employmentType?: string }): Promise<PaginatedResult<Job>> {
     try {
       const page = Math.max(1, Number(params?.page) || 1);
       const limit = Math.max(1, Number(params?.limit) || 10);
       const queryParams: Record<string, string | number> = { page, limit };
       if (params?.status && params.status !== "ALL") queryParams.status = params.status;
       if (params?.search) queryParams.search = params.search;
+      if (params?.employmentType && params.employmentType !== "ALL") queryParams.employmentType = params.employmentType;
 
       const [adminJobsRes, publicJobsRes, appsRes] = await Promise.all([
         apiClient.get<any>("/admin/jobs", { params: queryParams }).catch(() => null),
@@ -666,14 +807,14 @@ export const adminService = {
       const d = response.data?.data;
       const raw = d?.items || d;
       const items: Application[] = Array.isArray(raw) ? raw : [];
-      const total = typeof d?.total === "number" ? d.total : items.length;
+      const { total, totalPages } = extractPaginationMeta(d, items.length, limit);
 
       return {
         items,
         total,
         page,
         limit,
-        totalPages: typeof d?.totalPages === "number" ? d.totalPages : Math.max(1, Math.ceil(total / limit)),
+        totalPages,
       };
     } catch {
       return { items: [], total: 0, page: 1, limit: 10, totalPages: 1 };

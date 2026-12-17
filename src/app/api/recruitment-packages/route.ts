@@ -127,9 +127,9 @@ export async function POST(req: NextRequest) {
 
     const newEnquiry: PackageEnquirySubmission = {
       id: body.id || `rpkg-${Date.now()}`,
-      packageId: body.packageId || "professional",
-      packageName: body.packageName || "Professional Recruitment",
-      packagePrice: body.packagePrice || "₹5,999",
+      packageId: body.packageId || "pro-hire",
+      packageName: body.packageName || "Pro Hire",
+      packagePrice: body.packagePrice || "Starting From ₹5,999 + GST",
       companyName: body.companyName.trim(),
       contactPerson: body.contactPerson.trim(),
       email: body.email?.trim() || "",
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
       requiredSkills: body.requiredSkills?.trim() || "Not specified",
       salaryRange: body.salaryRange?.trim() || "Competitive / Market Standard",
       additionalRequirements: body.additionalRequirements?.trim() || "",
-      enquiryType: body.enquiryType || (body.packageId === "workforce-partner" ? "sales_contact" : "package_selection"),
+      enquiryType: body.enquiryType || (body.packageId === "elite-hire" ? "sales_contact" : "package_selection"),
       status: "Submitted",
       createdAt: new Date().toISOString(),
       termsAcceptedVersion: CURRENT_TERMS_VERSION,

@@ -5,20 +5,22 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { User, Building2, Menu, X } from "lucide-react";
+import { LanguageButton } from "@/components/common/LanguageButton";
+import { useLanguage } from "@/context/LanguageContext";
 
 const NAV_LINKS = [
-  { label: "Home", href: "/", hash: null },
-  { label: "Explore Careers", href: "/jobs", hash: null },
-  { label: "Top Recruiters", href: "/#top-companies", hash: "top-companies" },
-  { label: "About Us", href: "/about", hash: null },
-  { label: "Resources", href: "/resources", hash: null },
-  { label: "Career Tips", href: "/career-tips", hash: null },
+  { labelKey: "web.navHome", href: "/", hash: null },
+  { labelKey: "web.navJobs", href: "/jobs", hash: null },
+  { labelKey: "web.navAbout", href: "/about", hash: null },
+  { labelKey: "web.navResources", href: "/resources", hash: null },
+  { labelKey: "web.navCareerTips", href: "/career-tips", hash: null },
 ];
 
 export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useLanguage();
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -108,7 +110,7 @@ export const Header: React.FC = () => {
                       : "font-medium text-[#0B1F4B] hover:text-[#014E9C]"
                   }`}
                 >
-                  <span>{item.label}</span>
+                  <span>{t(item.labelKey)}</span>
                   {isActive && (
                     <span
                       aria-hidden="true"
@@ -120,14 +122,16 @@ export const Header: React.FC = () => {
             })}
           </nav>
 
-          {/* Right: Candidate Login (outline) & HR Login (orange) */}
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          {/* Right: Language Switcher + Candidate Login (outline) & HR Login (orange) */}
+          <div className="hidden md:flex items-center gap-2.5 shrink-0">
+            <LanguageButton compact />
+
             <Link
               href="/student/login"
               className="inline-flex items-center gap-1.5 font-semibold text-[13px] text-[#014E9C] bg-white border-[1.5px] border-[#014E9C] rounded-[8px] px-4 py-2 whitespace-nowrap hover:bg-[#EEF4FD] transition-colors duration-200"
             >
               <User className="w-4 h-4" />
-              <span>Candidate Login</span>
+              <span>{t("web.candidateLogin")}</span>
             </Link>
 
             <Link
@@ -135,20 +139,23 @@ export const Header: React.FC = () => {
               className="inline-flex items-center gap-1.5 font-semibold text-[13px] text-white bg-[#F58220] border-[1.5px] border-[#F58220] rounded-[8px] px-4 py-2 whitespace-nowrap hover:bg-[#e07212] transition-colors duration-200"
             >
               <Building2 className="w-4 h-4" />
-              <span>HR Login</span>
+              <span>{t("web.hrLogin")}</span>
             </Link>
           </div>
 
-          {/* Mobile Hamburger Button (< 768px) */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden flex items-center justify-center w-10 h-10 rounded-lg text-[#0B1F4B] hover:bg-slate-100 transition-colors border border-slate-200 cursor-pointer"
-            aria-label="Toggle Menu"
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5 text-[#F58220]" /> : <Menu className="w-5 h-5" />}
-          </button>
+          {/* Mobile: Quick Language Pill + Hamburger Button (< 768px) */}
+          <div className="md:hidden flex items-center gap-2">
+            <LanguageButton compact />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="flex items-center justify-center w-10 h-10 rounded-lg text-[#0B1F4B] hover:bg-slate-100 transition-colors border border-slate-200 cursor-pointer"
+              aria-label="Toggle Menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5 text-[#F58220]" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -210,7 +217,7 @@ export const Header: React.FC = () => {
                     : "text-[#0B1F4B] font-medium hover:bg-slate-50 hover:text-[#014E9C]"
                 }`}
               >
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
                 {isActive && <span className="w-2 h-2 rounded-full bg-[#014E9C]" />}
               </Link>
             );
@@ -218,13 +225,18 @@ export const Header: React.FC = () => {
         </nav>
 
         <div className="pt-4 mt-4 border-t border-slate-200 space-y-2.5">
+          <div className="flex items-center justify-between px-1 pb-1">
+            <span className="text-xs font-semibold text-slate-500">{t("settings.languageRegionTitle")}</span>
+            <LanguageButton compact />
+          </div>
+
           <Link
             href="/student/login"
             onClick={() => setMobileMenuOpen(false)}
             className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border-[1.5px] border-[#014E9C] text-[#014E9C] font-semibold text-[13px] hover:bg-[#EEF4FD] transition-colors"
           >
             <User className="w-4 h-4" />
-            <span>Candidate Login</span>
+            <span>{t("web.candidateLogin")}</span>
           </Link>
 
           <Link
@@ -233,7 +245,7 @@ export const Header: React.FC = () => {
             className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#F58220] text-white font-semibold text-[13px] hover:bg-[#e07212] transition-colors"
           >
             <Building2 className="w-4 h-4" />
-            <span>HR Login</span>
+            <span>{t("web.hrLogin")}</span>
           </Link>
         </div>
       </aside>

@@ -1,11 +1,17 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { adminService } from "@/services/admin.service";
+import { jobsService } from "@/services/jobs.service";
+import AdminJobDetailsModal from "@/components/admin/AdminJobDetailsModal";
 import { Job } from "@/types";
 import { formatDate, formatSalary } from "@/lib/utils";
+import {
+  JobCategoryToggle,
+  isInternshipCategory,
+} from "@/components/common/JobCategoryToggle";
+import { BenefitsSelector } from "@/components/common/BenefitsSelector";
 import {
   Briefcase,
   Search,
@@ -41,12 +47,16 @@ export default function AdminJobsPage() {
   });
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
+  // Admin Job Details Preview Modal State
+  const [selectedJobForView, setSelectedJobForView] = useState<Job | null>(null);
+
   // External Job Modal State
   const [isExternalModalOpen, setIsExternalModalOpen] = useState(false);
   const [isSubmittingExternal, setIsSubmittingExternal] = useState(false);
   const [externalForm, setExternalForm] = useState({
     title: "",
     companyName: "",
+    companySize: "",
     externalApplyUrl: "",
     location: "Bengaluru, Karnataka",
     employmentType: "FULL_TIME",
@@ -61,6 +71,7 @@ export default function AdminJobsPage() {
     responsibilities: "",
     requirements: "",
     skills: "",
+    benefits: [] as string[],
     deadline: "",
     status: "PUBLISHED",
   });
@@ -116,6 +127,7 @@ export default function AdminJobsPage() {
       const payload = {
         title: externalForm.title.trim(),
         companyName: externalForm.companyName.trim(),
+        companySize: externalForm.companySize || undefined,
         externalApplyUrl: normalizedApplyUrl,
         location: externalForm.location.trim(),
         employmentType: externalForm.employmentType,
@@ -131,6 +143,7 @@ export default function AdminJobsPage() {
         responsibilities: externalForm.responsibilities.trim() || undefined,
         requirements: externalForm.requirements.trim() || undefined,
         skills: skillsArray,
+        benefits: externalForm.benefits,
         deadline: externalForm.deadline || undefined,
         status: externalForm.status,
       };
@@ -144,6 +157,7 @@ export default function AdminJobsPage() {
       setExternalForm({
         title: "",
         companyName: "",
+        companySize: "",
         externalApplyUrl: "",
         location: "Bengaluru, Karnataka",
         employmentType: "FULL_TIME",
@@ -158,6 +172,7 @@ export default function AdminJobsPage() {
         responsibilities: "",
         requirements: "",
         skills: "",
+        benefits: [],
         deadline: "",
         status: "PUBLISHED",
       });
@@ -205,6 +220,13 @@ export default function AdminJobsPage() {
     }
   };
 
+  const mapFilterTypeToEnum = (val: string) => {
+    if (val === "Full Time") return "FULL_TIME";
+    if (val === "Internship") return "INTERNSHIP";
+    if (val === "Part Time") return "PART_TIME";
+    return undefined;
+  };
+
   const fetchJobs = (pageToFetch: number = page, search = searchQuery) => {
     setIsLoading(true);
     adminService
@@ -212,6 +234,7 @@ export default function AdminJobsPage() {
         page: pageToFetch,
         limit: 10,
         status: filterStatus !== "ALL" ? filterStatus : undefined,
+        employmentType: mapFilterTypeToEnum(filterType),
         search: search.trim() || undefined,
       })
       .then((res) => {
@@ -219,7 +242,7 @@ export default function AdminJobsPage() {
         setTotalPages(res.totalPages);
         setTotalJobs(res.total);
         setPage(res.page);
-        if (filterStatus === "ALL" && !search.trim()) {
+        if (filterStatus === "ALL" && filterType === "ALL" && !search.trim()) {
           setStats((prev) => ({ ...prev, totalOpenings: res.total }));
         }
       })
@@ -232,7 +255,7 @@ export default function AdminJobsPage() {
   useEffect(() => {
     fetchJobs(page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, filterStatus]);
+  }, [page, filterStatus, filterType]);
 
   useEffect(() => {
     refreshStats();
@@ -259,12 +282,31 @@ export default function AdminJobsPage() {
     fetchJobs(1, searchQuery);
   };
 
+  const handleViewJobDetails = async (job: Job) => {
+    setSelectedJobForView(job);
+    if (job.status === "Published" && (!job.description || !job.hiringStages?.length)) {
+      try {
+        const full = await jobsService.getJobById(job.id);
+        if (full) {
+          setSelectedJobForView((prev) =>
+            prev && prev.id === job.id ? { ...job, ...full } : prev
+          );
+        }
+      } catch {
+        // Keep initial admin job details
+      }
+    }
+  };
+
   const handleStatusChange = async (jobId: string, newStatus: "Published" | "Paused" | "Closed" | "Draft") => {
     try {
       const ok = await adminService.updateJobStatus(jobId, newStatus);
       if (ok) {
         setJobs((prev) =>
           prev.map((j) => (j.id === jobId ? { ...j, status: newStatus } : j))
+        );
+        setSelectedJobForView((prev) =>
+          prev && prev.id === jobId ? { ...prev, status: newStatus } : prev
         );
         refreshStats();
         showToast(`Job status updated to ${newStatus}.`);
@@ -360,7 +402,10 @@ export default function AdminJobsPage() {
 
             <select
               value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setFilterType(e.target.value);
+              }}
               className="bg-[#F5F7FB] text-xs text-[#0B1F4B] px-3 py-2 rounded-xl border-none focus:outline-none cursor-pointer"
             >
               <option value="ALL">All Job Types</option>
@@ -528,13 +573,14 @@ export default function AdminJobsPage() {
                             <option value="Closed">Close</option>
                             <option value="Draft">Draft</option>
                           </select>
-                          <Link
-                            href={`/student/jobs/${job.id}`}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E5BE0] hover:bg-slate-100 transition inline-flex"
-                            title="View Public Post"
+                          <button
+                            type="button"
+                            onClick={() => handleViewJobDetails(job)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E5BE0] hover:bg-blue-50 transition inline-flex cursor-pointer"
+                            title="View Full Job Details"
                           >
                             <Eye className="w-4 h-4" />
-                          </Link>
+                          </button>
                           {job.externalApplyUrl && (
                             <a
                               href={job.externalApplyUrl}
@@ -662,13 +708,14 @@ export default function AdminJobsPage() {
                         <option value="Closed">Close</option>
                         <option value="Draft">Draft</option>
                       </select>
-                      <Link
-                        href={`/student/jobs/${job.id}`}
-                        className="inline-flex items-center gap-1 px-2 py-1 bg-blue-50 text-[#1E5BE0] font-bold rounded-lg hover:bg-blue-100 transition"
+                      <button
+                        type="button"
+                        onClick={() => handleViewJobDetails(job)}
+                        className="inline-flex items-center gap-1 px-2 py-1 bg-blue-50 text-[#1E5BE0] font-bold rounded-lg hover:bg-blue-100 transition cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>View</span>
-                      </Link>
+                      </button>
                       {job.externalApplyUrl && (
                         <a
                           href={job.externalApplyUrl}
@@ -742,6 +789,15 @@ export default function AdminJobsPage() {
           )}
         </div>
 
+        {/* Admin In-Panel Job Details Modal */}
+        <AdminJobDetailsModal
+          job={selectedJobForView}
+          isOpen={Boolean(selectedJobForView)}
+          onClose={() => setSelectedJobForView(null)}
+          onStatusChange={handleStatusChange}
+          onDeleteJob={handleDeleteJob}
+        />
+
         {/* ============================================================== */}
         {/* POST EXTERNAL JOB MODAL                                        */}
         {/* ============================================================== */}
@@ -801,16 +857,42 @@ export default function AdminJobsPage() {
                   </div>
                 </div>
 
-                {/* Grid 1: Title & Company Name */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Category Toggle: Full-Time Job vs Internship */}
+                <JobCategoryToggle
+                  mode="enum"
+                  value={externalForm.employmentType}
+                  onChange={(nextType) => {
+                    const isIntern = isInternshipCategory(nextType);
+                    setExternalForm((prev) => ({
+                      ...prev,
+                      employmentType: nextType as "FULL_TIME" | "PART_TIME" | "INTERNSHIP" | "CONTRACT",
+                      minExperience: isIntern ? "0" : prev.minExperience,
+                      maxExperience: isIntern
+                        ? "0"
+                        : prev.maxExperience === "0"
+                          ? "2"
+                          : prev.maxExperience,
+                    }));
+                  }}
+                />
+
+                {/* Grid 1: Title, Company Name & Company Size */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
                     <label className="font-bold text-slate-700 block">
-                      Job Designation / Title <span className="text-rose-500">*</span>
+                      {isInternshipCategory(externalForm.employmentType)
+                        ? "Internship Role / Title"
+                        : "Job Designation / Title"}{" "}
+                      <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Associate Software Engineer"
+                      placeholder={
+                        isInternshipCategory(externalForm.employmentType)
+                          ? "e.g. Software Engineer Intern"
+                          : "e.g. Associate Software Engineer"
+                      }
                       value={externalForm.title}
                       onChange={(e) => setExternalForm({ ...externalForm, title: e.target.value })}
                       className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none transition"
@@ -829,6 +911,24 @@ export default function AdminJobsPage() {
                       onChange={(e) => setExternalForm({ ...externalForm, companyName: e.target.value })}
                       className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none transition"
                     />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-slate-700 block">
+                      Company Size <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <select
+                      value={externalForm.companySize}
+                      onChange={(e) => setExternalForm({ ...externalForm, companySize: e.target.value })}
+                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3 py-2.5 text-xs outline-none cursor-pointer"
+                    >
+                      <option value="">Select Company Size...</option>
+                      <option value="SIZE_1_10">1-10 Employees</option>
+                      <option value="SIZE_11_50">11-50 Employees</option>
+                      <option value="SIZE_51_200">51-200 Employees</option>
+                      <option value="SIZE_201_500">201-500 Employees</option>
+                      <option value="SIZE_500_PLUS">500+ Employees</option>
+                    </select>
                   </div>
                 </div>
 
@@ -883,22 +983,8 @@ export default function AdminJobsPage() {
                   </div>
                 </div>
 
-                {/* Grid 3: Employment Type, Openings & Experience Range */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="font-bold text-slate-700 block">Employment Type</label>
-                    <select
-                      value={externalForm.employmentType}
-                      onChange={(e) => setExternalForm({ ...externalForm, employmentType: e.target.value })}
-                      className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl px-3 py-2.5 text-xs outline-none cursor-pointer"
-                    >
-                      <option value="FULL_TIME">Full Time</option>
-                      <option value="INTERNSHIP">Internship</option>
-                      <option value="PART_TIME">Part Time</option>
-                      <option value="CONTRACT">Contract</option>
-                    </select>
-                  </div>
-
+                {/* Grid 3: Openings & Experience Range */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
                     <label className="font-bold text-slate-700 block">Number of Openings</label>
                     <input
@@ -936,10 +1022,14 @@ export default function AdminJobsPage() {
                   </div>
                 </div>
 
-                {/* Grid 4: Salary Min & Max */}
+                {/* Grid 4: Salary / Stipend Min & Max */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="font-bold text-slate-700 block">Min Monthly Salary (₹/mo)</label>
+                    <label className="font-bold text-slate-700 block">
+                      {isInternshipCategory(externalForm.employmentType)
+                        ? "Min Monthly Stipend (₹/mo)"
+                        : "Min Monthly Salary (₹/mo)"}
+                    </label>
                     <input
                       type="number"
                       placeholder="e.g. 15000"
@@ -950,7 +1040,11 @@ export default function AdminJobsPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="font-bold text-slate-700 block">Max Monthly Salary (₹/mo)</label>
+                    <label className="font-bold text-slate-700 block">
+                      {isInternshipCategory(externalForm.employmentType)
+                        ? "Max Monthly Stipend (₹/mo)"
+                        : "Max Monthly Salary (₹/mo)"}
+                    </label>
                     <input
                       type="number"
                       placeholder="e.g. 30000"
@@ -1040,6 +1134,18 @@ export default function AdminJobsPage() {
                     value={externalForm.requirements}
                     onChange={(e) => setExternalForm({ ...externalForm, requirements: e.target.value })}
                     className="w-full bg-[#F5F7FB] border border-[#E3E8F0] focus:border-[#FF6B00] focus:bg-white rounded-xl p-3 text-xs outline-none leading-relaxed"
+                  />
+                </div>
+
+                {/* Perks & Custom Benefits */}
+                <div className="pt-2 border-t border-slate-100">
+                  <BenefitsSelector
+                    selectedBenefits={externalForm.benefits}
+                    onChange={(nextBenefits) =>
+                      setExternalForm((prev) => ({ ...prev, benefits: nextBenefits }))
+                    }
+                    title="Perks & Custom Benefits"
+                    subtitle="Highlight standard perks or add your own custom benefits for this opening."
                   />
                 </div>
 

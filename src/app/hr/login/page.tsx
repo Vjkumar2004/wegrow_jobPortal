@@ -17,16 +17,20 @@ import {
   Users2,
   GraduationCap,
   ArrowLeft,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { authService } from "@/services/auth.service";
 import { authApi } from "@/lib/api/auth.api";
 import { hrService } from "@/services/hr.service";
 import { PageLoader } from "@/components/common/PageLoader";
+import { LanguageButton } from "@/components/common/LanguageButton";
+import { useLanguage } from "@/context/LanguageContext";
 
 function HRLoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -240,15 +244,15 @@ function HRLoginContent() {
         <div className="relative z-10 flex items-center justify-between">
           <Link
             href="/"
-            className="inline-block group focus:outline-none transition-transform duration-200 hover:scale-105"
+            className="inline-flex items-center bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-2xl shadow-lg border border-white/40 group focus:outline-none transition-transform duration-200 hover:scale-[1.03]"
             aria-label="WeGrow Skill Campus Home"
           >
-            <div className="relative w-40 sm:w-44 h-10 sm:h-11">
+            <div className="relative w-36 sm:w-40 h-9 sm:h-10">
               <Image
                 src="/wegrow-portal-logo.png"
                 alt="WeGrow Skill Campus"
                 fill
-                className="object-contain object-left drop-shadow-[0_0_1px_rgba(255,255,255,0.85)] drop-shadow-[0_2px_8px_rgba(255,255,255,0.2)]"
+                className="object-contain object-left"
                 priority
               />
             </div>
@@ -316,8 +320,11 @@ function HRLoginContent() {
         </div>
       </div>
 
-      {/* ================= RIGHT SIDE: DUAL ADAPTIVE FORM AREA ================= */}
-      <div className="w-full lg:w-1/2 flex flex-col justify-between py-8 sm:py-10 px-4 sm:px-12 xl:px-20 overflow-y-auto">
+      {/* ================= RIGHT SIDE: SEAMLESS OPEN PREMIUM WORKSPACE ================= */}
+      <div className="relative w-full lg:w-1/2 flex flex-col justify-between py-8 sm:py-10 px-4 sm:px-12 xl:px-20 overflow-y-auto bg-gradient-to-br from-white via-[#FCFBF9] to-[#F4F7FC]">
+        {/* Subtle ambient accent */}
+        <div className="pointer-events-none absolute -top-28 -right-28 w-80 h-80 rounded-full bg-[#FF6B00]/5 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -left-28 w-80 h-80 rounded-full bg-[#1E5BE0]/5 blur-3xl" />
         {/* --- MOBILE-ONLY TOP HEADER (Brand Logo + Home Link) --- */}
         <div className="flex lg:hidden items-center justify-between pb-4 border-b border-slate-200/80 mb-6">
           <Link href="/" className="inline-block focus:outline-none" aria-label="WeGrow Skill Campus Home">
@@ -331,16 +338,19 @@ function HRLoginContent() {
               />
             </div>
           </Link>
-          <Link
-            href="/"
-            className="text-xs font-semibold text-slate-500 hover:text-[#014E9C]"
-          >
-            ← Home
-          </Link>
+          <div className="flex items-center gap-2">
+            <LanguageButton compact />
+            <Link
+              href="/"
+              className="text-xs font-semibold text-slate-500 hover:text-[#014E9C]"
+            >
+              ← Home
+            </Link>
+          </div>
         </div>
 
-        {/* --- FORM WRAPPER: Responsive (Elevated Card on Mobile, Classic Spacious on Desktop) --- */}
-        <div className="max-w-md w-full mx-auto my-auto py-2 lg:py-4">
+        {/* --- FORM WRAPPER: Seamless Open Layout on Desktop, Card on Mobile --- */}
+        <div className="relative z-10 max-w-md w-full mx-auto my-auto py-2 lg:py-4">
           {/* MOBILE ONLY: Role Switcher Pill */}
           <div className="lg:hidden bg-slate-200/70 p-1 rounded-xl mb-5 flex items-center">
             <Link
@@ -359,18 +369,20 @@ function HRLoginContent() {
             </button>
           </div>
 
-          {/* Form Container: Card on mobile (bg-white rounded-3xl p-6 shadow-sm), Seamless on desktop */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_8px_30px_rgba(247,148,0,0.06)] border border-slate-100 lg:bg-transparent lg:rounded-none lg:p-0 lg:shadow-none lg:border-none">
-            {/* --- DESKTOP HEADER (Classic Left-aligned) --- */}
-            <div className="hidden lg:block mb-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 text-[#F79400] text-xs font-bold uppercase tracking-wider mb-3">
-                <Building2 className="w-4 h-4 text-[#F79400]" />
-                Employer & HR Portal
+            {/* --- DESKTOP HEADER --- */}
+            <div className="hidden lg:block mb-7">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50/90 border border-amber-100 text-[#F79400] text-[11px] font-bold uppercase tracking-wider">
+                  <Building2 className="w-3.5 h-3.5 text-[#F79400]" />
+                  <span>{t("employer.employerPortal")}</span>
+                </div>
+                <LanguageButton compact />
               </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              <h2 className="text-[28px] xl:text-[32px] font-extrabold text-[#0B1F4B] tracking-tight leading-tight">
                 Sign In to Recruiter Suite
               </h2>
-              <p className="text-sm text-slate-500 mt-1.5">
+              <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
                 Access your corporate hiring workspace to post openings, shortlist talent, and evaluate applicants.
               </p>
             </div>
@@ -508,28 +520,38 @@ function HRLoginContent() {
             </form>
 
             {/* Alternate Role Redirection */}
-            <div className="mt-8 pt-6 border-t border-slate-200/80">
+            <div className="mt-8 pt-6 border-t border-slate-200/80 space-y-4">
               <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>New corporate hiring partner?</span>
                 <Link
                   href="/hr/register"
-                  className="font-bold text-[#F79400] hover:text-[#d47f00] hover:underline transition"
+                  className="font-bold text-[#FF6B00] hover:text-[#e05e00] hover:underline transition"
                 >
-                  Register Company Free
+                  Register Company Free →
                 </Link>
               </div>
 
-              <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <GraduationCap className="w-4 h-4 text-slate-500" />
-                  <span className="text-xs text-slate-600 font-medium">Are you a Candidate looking for jobs?</span>
-                </div>
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span className="inline-flex items-center gap-1.5 text-slate-500">
+                  <GraduationCap className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Are you a Candidate looking for jobs?</span>
+                </span>
                 <Link
                   href="/student/login"
-                  className="text-xs font-bold text-[#014E9C] hover:underline"
+                  className="font-bold text-[#014E9C] hover:underline transition"
                 >
                   Candidate Login →
                 </Link>
+              </div>
+
+              {/* Subtle inline trust line */}
+              <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-400">
+                <span className="inline-flex items-center gap-1 text-emerald-600">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Verified Employers Only
+                </span>
+                <span>•</span>
+                <span>Automated Interview Scheduling</span>
               </div>
             </div>
           </div>

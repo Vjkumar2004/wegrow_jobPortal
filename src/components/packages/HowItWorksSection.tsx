@@ -7,7 +7,7 @@ const STEPS = [
   {
     num: "1",
     title: "Select your recruitment package",
-    desc: "Choose from Standard, Professional, End-to-End, or Workforce Partner tailored to your vacancy volume and support requirements.",
+    desc: "Choose from Free Access, Quick Hire (self-hosted promoted), Pro Hire, or Elite Hire tailored to your hiring timeline.",
   },
   {
     num: "2",

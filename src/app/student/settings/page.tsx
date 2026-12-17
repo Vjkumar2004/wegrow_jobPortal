@@ -13,16 +13,19 @@ import {
   ArrowRight,
   RefreshCw,
   Sparkles,
+  Languages,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authApi } from "@/lib/api/auth.api";
 import { authService } from "@/services/auth.service";
 import { studentService } from "@/services/student.service";
+import { useLanguage } from "@/context/LanguageContext";
 
 type PwStep = "idle" | "verify_otp" | "set_password" | "done";
 
 export default function StudentSettingsPage() {
   const router = useRouter();
+  const { currentLangMeta, currentStateMeta, openLanguageModal, t } = useLanguage();
   const [email, setEmail] = useState("");
   const [pwStep, setPwStep] = useState<PwStep>("idle");
   const [otpInput, setOtpInput] = useState("");
@@ -155,6 +158,30 @@ export default function StudentSettingsPage() {
           <span>{toast.msg}</span>
         </div>
       )}
+
+      {/* App Language & Region Card (Matches Mobile App Settings) */}
+      <div className="bg-white rounded-2xl border border-[#EEF1F7] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] text-[#1E5BE0] flex items-center justify-center shrink-0">
+            <Languages className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-bold text-[#0B1F4B]">
+              {t("settings.languageRegionTitle")} ({currentLangMeta.nativeName})
+            </h2>
+            <p className="text-xs text-[#6B7694] mt-0.5 truncate">
+              {t("settings.languageRegionSub")} • {currentStateMeta.name} ({currentStateMeta.nativeName})
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={openLanguageModal}
+          className="shrink-0 px-4 py-2.5 rounded-xl bg-[#1E5BE0] hover:bg-[#1548b8] text-white text-xs font-bold transition shadow-xs cursor-pointer"
+        >
+          {t("web.changeLanguageBtn")}
+        </button>
+      </div>
 
       {/* Page Header */}
       <div>

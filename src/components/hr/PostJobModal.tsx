@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Portal from "@/components/common/Portal";
 import {
   Briefcase,
@@ -18,8 +19,19 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { hrService } from "@/services/hr.service";
+import { useLanguage } from "@/context/LanguageContext";
+import { PlanQuotaBanner } from "@/components/hr/PlanQuotaBanner";
+import {
+  getPlanRestrictionState,
+  extractApiErrorMessage,
+} from "@/lib/planEntitlements";
 import { Job, HiringStage, HiringType } from "@/types";
 import HiringFlowSection, { HiringFlowMode } from "./HiringFlowSection";
+import {
+  JobCategoryToggle,
+  isInternshipCategory,
+} from "@/components/common/JobCategoryToggle";
+import { BenefitsSelector } from "@/components/common/BenefitsSelector";
 
 const POPULAR_BENEFITS = [
   "Health & Medical Insurance",
@@ -94,6 +106,25 @@ export default function PostJobModal({
 }: PostJobModalProps) {
   const isEditMode = Boolean(initialJob?.id);
   const initializedKeyRef = useRef<string>("");
+  const queryClient = useQueryClient();
+  const { t } = useLanguage();
+
+  const { data: company } = useQuery({
+    queryKey: ["hr-company"],
+    queryFn: () => hrService.getCompanyProfile(),
+    enabled: isOpen,
+    staleTime: 30_000,
+  });
+
+  const planRestriction = !isEditMode
+    ? getPlanRestrictionState(company?.planSummary, t)
+    : {
+        isBlocked: false,
+        reason: null,
+        headline: "",
+        message: "",
+        severity: "info" as const,
+      };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
@@ -127,7 +158,6 @@ export default function PostJobModal({
     "Flexible Working Hours",
     "Performance Bonus",
   ]);
-  const [customBenefitInput, setCustomBenefitInput] = useState("");
 
   // Sync form fields once when modal opens for a given job (prevents async re-renders from wiping user input)
   useEffect(() => {
@@ -221,26 +251,15 @@ export default function PostJobModal({
     }
   }, [isOpen, onClose]);
 
-  const handleToggleBenefit = (benefit: string) => {
-    if (selectedBenefits.includes(benefit)) {
-      setSelectedBenefits(selectedBenefits.filter((b) => b !== benefit));
-    } else {
-      setSelectedBenefits([...selectedBenefits, benefit]);
-    }
-  };
-
-  const handleAddCustomBenefit = () => {
-    const trimmed = customBenefitInput.trim();
-    if (trimmed && !selectedBenefits.includes(trimmed)) {
-      setSelectedBenefits([...selectedBenefits, trimmed]);
-      setCustomBenefitInput("");
-    }
-  };
-
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isEditMode && planRestriction.isBlocked) {
+      setErrorMessage(planRestriction.message);
+      setSuccessMessage("");
+      return;
+    }
     setIsSubmitting(true);
     setErrorMessage("");
     setSuccessMessage("");
@@ -310,6 +329,7 @@ export default function PostJobModal({
         } as any);
 
         setSuccessMessage("Job opening updated successfully!");
+        queryClient.invalidateQueries({ queryKey: ["hr-jobs"] });
         if (onJobUpdated) onJobUpdated(updated);
         setTimeout(() => {
           setSuccessMessage("");
@@ -348,6 +368,8 @@ export default function PostJobModal({
         }
 
         setSuccessMessage("Job opening published successfully! Added to your dashboard.");
+        queryClient.invalidateQueries({ queryKey: ["hr-jobs"] });
+        queryClient.invalidateQueries({ queryKey: ["hr-company"] });
         if (onJobCreated) onJobCreated(created);
         setTimeout(() => {
           setSuccessMessage("");
@@ -355,18 +377,12 @@ export default function PostJobModal({
         }, 1400);
       }
     } catch (err: any) {
-      const apiErr = err?.response?.data;
-      const details = Array.isArray(apiErr?.error?.details)
-        ? apiErr.error.details
-            .map((d: any) => (d?.field ? `${d.field}: ${d.message}` : d?.message))
-            .filter(Boolean)
-            .join(" | ")
-        : "";
-      const baseMsg =
-        apiErr?.message ||
-        err?.message ||
-        (isEditMode ? "Failed to update job." : "Failed to post job.");
-      setErrorMessage(details ? `${baseMsg} (${details})` : baseMsg);
+      setErrorMessage(
+        extractApiErrorMessage(
+          err,
+          isEditMode ? "Failed to update job." : "Failed to post job."
+        )
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -464,6 +480,14 @@ export default function PostJobModal({
             </div>
           </div>
 
+          {/* Package Quota & Restriction Banner (New Job Only) */}
+          {!isEditMode && (
+            <PlanQuotaBanner
+              compact
+              className="mx-5 sm:mx-6 mt-4 shrink-0"
+            />
+          )}
+
           {/* Success Alert */}
           {successMessage && (
             <div className="mx-6 mt-4 p-3.5 bg-[#E8F8EF] text-[#22B573] text-xs font-semibold rounded-xl border border-[#C6F0D8] flex items-center gap-2">
@@ -502,38 +526,39 @@ export default function PostJobModal({
                 1. Role Title &amp; Core Specs
               </h4>
 
+              <JobCategoryToggle
+                value={jobType}
+                onChange={(nextType) => {
+                  setJobType(nextType);
+                  if (isInternshipCategory(nextType)) {
+                    setExperience("Internship");
+                  } else if (experience === "Internship") {
+                    setExperience("Fresher (0 - 1 yr)");
+                  }
+                }}
+              />
+
               <div>
                 <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                  Job Opening Title <span className="text-rose-500">*</span>
+                  {isInternshipCategory(jobType) ? "Internship Title" : "Job Opening Title"}{" "}
+                  <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   minLength={3}
-                  placeholder="e.g. Sales Executive / Software Engineer"
+                  placeholder={
+                    isInternshipCategory(jobType)
+                      ? "e.g. Web Development Intern / Marketing Intern"
+                      : "e.g. Sales Executive / Software Engineer"
+                  }
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] placeholder-[#6B7694] text-xs px-3.5 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div>
-                  <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                    Employment Type
-                  </label>
-                  <select
-                    value={jobType}
-                    onChange={(e) => setJobType(e.target.value)}
-                    className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] text-xs px-3 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20 cursor-pointer"
-                  >
-                    <option value="Full Time">Full Time</option>
-                    <option value="Internship">Internship</option>
-                    <option value="Part Time">Part Time</option>
-                    <option value="Contract">Contract</option>
-                  </select>
-                </div>
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block font-semibold text-[#0B1F4B] mb-1.5">
                     Work Mode
@@ -626,14 +651,16 @@ export default function PostJobModal({
                     }}
                     className="rounded accent-[#1E5BE0]"
                   />
-                  <span>Disclose Salary Package</span>
+                  <span>
+                    {isInternshipCategory(jobType) ? "Disclose Stipend" : "Disclose Salary Package"}
+                  </span>
                 </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                    Min Monthly Salary (₹)
+                    {isInternshipCategory(jobType) ? "Min Monthly Stipend (₹)" : "Min Monthly Salary (₹)"}
                   </label>
                   <input
                     type="number"
@@ -648,7 +675,7 @@ export default function PostJobModal({
 
                 <div>
                   <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                    Max Monthly Salary (₹)
+                    {isInternshipCategory(jobType) ? "Max Monthly Stipend (₹)" : "Max Monthly Salary (₹)"}
                   </label>
                   <input
                     type="number"
@@ -783,87 +810,17 @@ export default function PostJobModal({
 
             {/* Section 5: Perks & Benefits */}
             <div className="space-y-3.5 pt-3 border-t border-[#EEF1F7]">
-              <div className="border-b border-[#EEF1F7] pb-1.5">
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#1E5BE0] flex items-center gap-1.5">
-                  <Gift className="w-3.5 h-3.5" />
-                  5. Perks &amp; Benefits
-                </h4>
-                <p className="text-[10px] text-[#6B7694]">
-                  Highlight company benefits &amp; offerings to attract students
-                </p>
-              </div>
-
-              <div>
-                <div className="flex flex-wrap gap-1.5">
-                  {POPULAR_BENEFITS.map((benefit) => {
-                    const isSelected = selectedBenefits.includes(benefit);
-                    return (
-                      <button
-                        key={benefit}
-                        type="button"
-                        onClick={() => handleToggleBenefit(benefit)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
-                          isSelected
-                            ? "bg-[#E8F0FF] text-[#1E5BE0] border border-[#1E5BE0]/30 shadow-2xs font-bold"
-                            : "bg-[#F4F6FA] text-[#6B7694] border border-[#E3E8F0] hover:bg-[#EAEFF8] hover:text-[#0B1F4B]"
-                        }`}
-                      >
-                        {isSelected ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
-                        <span>{benefit}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Add custom benefit (e.g. Free Cab, Gym)..."
-                  value={customBenefitInput}
-                  onChange={(e) => setCustomBenefitInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddCustomBenefit();
-                    }
-                  }}
-                  className="flex-1 bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] text-xs px-3 py-2 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#1E5BE0]"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddCustomBenefit}
-                  className="px-3 py-2 bg-[#1E5BE0] hover:bg-[#1546B0] text-white text-xs font-bold rounded-lg transition cursor-pointer shrink-0"
-                >
-                  Add
-                </button>
-              </div>
-
-              {selectedBenefits.length > 0 && (
-                <div className="p-2.5 rounded-lg bg-[#F8FAFD] border border-[#EEF1F7]">
-                  <span className="text-[9px] font-bold text-[#8E9AAC] uppercase tracking-wider block mb-1.5">
-                    Selected Benefits ({selectedBenefits.length}):
-                  </span>
-                  <div className="flex flex-wrap gap-1">
-                    {selectedBenefits.map((b) => (
-                      <span
-                        key={b}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#D0E2FF] text-[#1E5BE0] text-[11px] font-medium shadow-2xs"
-                      >
-                        <Check className="w-2.5 h-2.5 text-[#22B573]" />
-                        <span>{b}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleBenefit(b)}
-                          className="text-[#8E9AAC] hover:text-rose-500 cursor-pointer ml-1"
-                        >
-                          <X className="w-2.5 h-2.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#1E5BE0] flex items-center gap-1.5 border-b border-[#EEF1F7] pb-1.5">
+                <Gift className="w-3.5 h-3.5" />
+                5. Perks &amp; Custom Benefits
+              </h4>
+              <BenefitsSelector
+                selectedBenefits={selectedBenefits}
+                onChange={setSelectedBenefits}
+                presets={POPULAR_BENEFITS}
+                title="Perks & Benefits"
+                subtitle="Pick popular perks or upload your own custom benefits (comma-separated supported)."
+              />
             </div>
 
             {/* Form Actions Footer */}
@@ -877,11 +834,13 @@ export default function PostJobModal({
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="px-6 py-2.5 rounded-[10px] bg-[#FF6B00] hover:bg-[#e05e00] text-white text-xs font-bold shadow-md shadow-[#FF6B00]/20 transition-all cursor-pointer flex items-center gap-2 disabled:opacity-60"
+                disabled={isSubmitting || (!isEditMode && planRestriction.isBlocked)}
+                className="px-6 py-2.5 rounded-[10px] bg-[#FF6B00] hover:bg-[#e05e00] text-white text-xs font-bold shadow-md shadow-[#FF6B00]/20 transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <span>{isEditMode ? "Saving Changes..." : "Publishing Opening..."}</span>
+                ) : !isEditMode && planRestriction.isBlocked ? (
+                  <span>Plan Upgrade Required</span>
                 ) : (
                   <>
                     {isEditMode ? <Check className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}

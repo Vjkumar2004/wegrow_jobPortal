@@ -50,6 +50,7 @@ import { authService } from "@/services/auth.service";
 import { hrService } from "@/services/hr.service";
 import { applicationsService } from "@/services/applications.service";
 import { getNameInitials, getHRAvatarUrl, getAvatarUrl, buildIsoInterviewTime } from "@/lib/utils";
+import { useLanguage } from "@/context/LanguageContext";
 
 interface HRDashboardClientProps {
   initialJobs: Job[];
@@ -64,6 +65,7 @@ export default function HRDashboardClient({
   initialApplicants,
   initialInterviews,
 }: HRDashboardClientProps) {
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
 
@@ -266,9 +268,9 @@ export default function HRDashboardClient({
 
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return "Good Morning";
-    if (hour < 17) return "Good Afternoon";
-    return "Good Evening";
+    if (hour < 12) return t("dashboard.goodMorning");
+    if (hour < 17) return t("dashboard.goodAfternoon");
+    return t("dashboard.goodEvening");
   };
 
   React.useEffect(() => {
@@ -575,22 +577,22 @@ export default function HRDashboardClient({
             </div>
 
             {/* CTAs */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsPostJobModalOpen(true)}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-[#FF6B00] hover:bg-[#e05e00] text-white font-bold text-[13px] sm:text-[14px] px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl transition-all shadow-sm hover:shadow-md active:scale-95 cursor-pointer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-[#FF6B00] hover:bg-[#e05e00] text-white font-bold text-[13px] sm:text-[14px] px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl transition-all shadow-sm hover:shadow-md active:scale-95 cursor-pointer text-center"
               >
-                <PlusCircle className="w-4 h-4" />
-                <span>Post New Job</span>
+                <PlusCircle className="w-4 h-4 shrink-0" />
+                <span>{t("employer.tabPostJob")}</span>
               </button>
 
               <Link
                 href="/hr/applicants"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-[#0B1F4B] border border-[#D8E2F0] font-semibold text-[13px] sm:text-[14px] px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-[#0B1F4B] border border-[#D8E2F0] font-semibold text-[13px] sm:text-[14px] px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl transition-all shadow-2xs hover:shadow-xs active:scale-95 cursor-pointer text-center"
               >
-                <span>Applicants</span>
-                <ArrowRight className="w-4 h-4 text-[#6B7694]" />
+                <span>{t("employer.tabApplicants")}</span>
+                <ArrowRight className="w-4 h-4 text-[#6B7694] shrink-0" />
               </Link>
             </div>
           </div>
@@ -602,50 +604,50 @@ export default function HRDashboardClient({
       </div>
 
       {/* 1.5. NATIVE RECRUITER APK QUICK ACTION HUB (4 Fast Touch Action Tiles) */}
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() => setIsPostJobModalOpen(true)}
-          className="flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-2xl bg-white border border-[#EEF1F7] shadow-2xs hover:border-[#FF6B00]/40 hover:shadow-xs active:scale-95 transition-all text-center group cursor-pointer"
+          className="flex flex-col items-center justify-center p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#EEF1F7] shadow-2xs hover:border-[#FF6B00]/40 hover:shadow-xs active:scale-95 transition-all text-center group cursor-pointer min-w-0"
         >
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#FFF0E6] text-[#FF6B00] flex items-center justify-center mb-1 sm:mb-1.5 group-hover:scale-105 transition-transform shadow-2xs">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#FFF0E6] text-[#FF6B00] flex items-center justify-center mb-1 sm:mb-1.5 group-hover:scale-105 transition-transform shadow-2xs shrink-0">
             <PlusCircle className="w-4.5 h-4.5 sm:w-5 sm:h-5" strokeWidth={2} />
           </div>
-          <span className="text-[10px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight">
-            Post Job
+          <span className="text-[11px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight truncate max-w-full">
+            {t("employer.tabPostJob")}
           </span>
         </button>
         <Link
           href="/hr/applicants"
-          className="flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-2xl bg-white border border-[#EEF1F7] shadow-2xs hover:border-[#1E5BE0]/40 hover:shadow-xs active:scale-95 transition-all text-center group"
+          className="flex flex-col items-center justify-center p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#EEF1F7] shadow-2xs hover:border-[#1E5BE0]/40 hover:shadow-xs active:scale-95 transition-all text-center group min-w-0"
         >
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#E8F0FF] text-[#1E5BE0] flex items-center justify-center mb-1 sm:mb-1.5 group-hover:scale-105 transition-transform shadow-2xs">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#E8F0FF] text-[#1E5BE0] flex items-center justify-center mb-1 sm:mb-1.5 group-hover:scale-105 transition-transform shadow-2xs shrink-0">
             <Users className="w-4.5 h-4.5 sm:w-5 sm:h-5" strokeWidth={2} />
           </div>
-          <span className="text-[10px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight">
-            Applicants
+          <span className="text-[11px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight truncate max-w-full">
+            {t("employer.tabApplicants")}
           </span>
         </Link>
         <Link
           href="/hr/interviews"
-          className="flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-2xl bg-white border border-[#EEF1F7] shadow-2xs hover:border-[#22B573]/40 hover:shadow-xs active:scale-95 transition-all text-center group"
+          className="flex flex-col items-center justify-center p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#EEF1F7] shadow-2xs hover:border-[#22B573]/40 hover:shadow-xs active:scale-95 transition-all text-center group min-w-0"
         >
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#E8F8F1] text-[#22B573] flex items-center justify-center mb-1 sm:mb-1.5 group-hover:scale-105 transition-transform shadow-2xs">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#E8F8F1] text-[#22B573] flex items-center justify-center mb-1 sm:mb-1.5 group-hover:scale-105 transition-transform shadow-2xs shrink-0">
             <Calendar className="w-4.5 h-4.5 sm:w-5 sm:h-5" strokeWidth={2} />
           </div>
-          <span className="text-[10px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight">
-            Interviews
+          <span className="text-[11px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight truncate max-w-full">
+            {t("employer.tabInterviews")}
           </span>
         </Link>
         <Link
           href="/hr/jobs"
-          className="flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-2xl bg-white border border-[#EEF1F7] shadow-2xs hover:border-[#8B5CF6]/40 hover:shadow-xs active:scale-95 transition-all text-center group"
+          className="flex flex-col items-center justify-center p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#EEF1F7] shadow-2xs hover:border-[#8B5CF6]/40 hover:shadow-xs active:scale-95 transition-all text-center group min-w-0"
         >
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#F3EEFF] text-[#8B5CF6] flex items-center justify-center mb-1 sm:mb-1.5 group-hover:scale-105 transition-transform shadow-2xs">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#F3EEFF] text-[#8B5CF6] flex items-center justify-center mb-1 sm:mb-1.5 group-hover:scale-105 transition-transform shadow-2xs shrink-0">
             <Briefcase className="w-4.5 h-4.5 sm:w-5 sm:h-5" strokeWidth={2} />
           </div>
-          <span className="text-[10px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight">
-            My Jobs
+          <span className="text-[11px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight truncate max-w-full">
+            {t("employer.tabJobs")}
           </span>
         </Link>
       </div>
@@ -653,7 +655,7 @@ export default function HRDashboardClient({
       {/* ============================================================== */}
       {/* 2. DASHBOARD SUB-SECTION NAVIGATION TABS                       */}
       {/* ============================================================== */}
-      <div className="bg-white rounded-2xl border border-[#EEF1F7] p-1.5 shadow-2xs flex items-center gap-2">
+      <div className="bg-white rounded-2xl border border-[#EEF1F7] p-1.5 shadow-2xs flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setActiveDashboardTab("overview")}
@@ -926,17 +928,17 @@ export default function HRDashboardClient({
       {/* ============================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Left 2 Cols: Recent Candidate Applications Table */}
-        <div className="lg:col-span-2 bg-white rounded-[14px] border border-[#EEF1F7] p-3.5 sm:p-5 lg:p-6 shadow-[0_4px_14px_rgba(11,31,75,0.05)] space-y-4">
-          <div className="flex items-center justify-between border-b border-[#EEF1F7] pb-3">
-            <div>
-              <h3 className="text-base font-bold text-[#0B1F4B]">Recent Candidate Submissions</h3>
+        <div className="lg:col-span-2 bg-white rounded-[14px] border border-[#EEF1F7] p-3.5 sm:p-5 lg:p-6 shadow-[0_4px_14px_rgba(11,31,75,0.05)] space-y-4 min-w-0 overflow-hidden">
+          <div className="flex items-start justify-between gap-2 border-b border-[#EEF1F7] pb-3 min-w-0">
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-[#0B1F4B] leading-snug">Recent Candidate Submissions</h3>
               <p className="text-xs text-[#6B7694] mt-0.5">Top-ranked campus applicants matching your job criteria</p>
             </div>
             <Link
               href="/hr/applicants"
-              className="text-xs font-semibold text-[#1E5BE0] hover:underline flex items-center gap-1"
+              className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#1E5BE0] hover:underline flex items-center gap-1 pt-0.5"
             >
-              <span>View All</span>
+              <span>{t("common.viewAll")}</span>
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
@@ -1182,14 +1184,14 @@ export default function HRDashboardClient({
         </div>
 
         {/* Right 1 Col: Active Job Openings List */}
-        <div className="bg-white rounded-[14px] border border-[#EEF1F7] p-3.5 sm:p-5 lg:p-6 shadow-[0_4px_14px_rgba(11,31,75,0.05)] space-y-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between border-b border-[#EEF1F7] pb-3">
-              <div>
-                <h3 className="text-base font-bold text-[#0B1F4B]">Active Job Postings</h3>
+        <div className="bg-white rounded-[14px] border border-[#EEF1F7] p-3.5 sm:p-5 lg:p-6 shadow-[0_4px_14px_rgba(11,31,75,0.05)] space-y-4 flex flex-col justify-between min-w-0 overflow-hidden">
+          <div className="min-w-0">
+            <div className="flex items-start justify-between gap-2 border-b border-[#EEF1F7] pb-3 min-w-0">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-[#0B1F4B] leading-snug">Active Job Postings</h3>
                 <p className="text-xs text-[#6B7694] mt-0.5">Currently accepting student submissions</p>
               </div>
-              <Link href="/hr/jobs" className="text-xs font-semibold text-[#1E5BE0] hover:underline">
+              <Link href="/hr/jobs" className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#1E5BE0] hover:underline pt-0.5">
                 Manage
               </Link>
             </div>

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Job } from "@/types";
-import { Search, SlidersHorizontal, RotateCcw, X, ChevronDown } from "lucide-react";
+import { Search, SlidersHorizontal, RotateCcw, X, ChevronDown, Briefcase, GraduationCap, Clock } from "lucide-react";
 import { authService } from "@/services/auth.service";
 import { studentService } from "@/services/student.service";
 import { jobsService } from "@/services/jobs.service";
@@ -594,6 +594,60 @@ export default function JobsClient({
 
           {/* RIGHT: Job Listings Column */}
           <div className="flex-1 min-w-0">
+            {/* Quick Category Filter Strip: All | Full-Time Jobs | Internships */}
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <button
+                type="button"
+                onClick={() => setSelectedJobTypes([])}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-bold border transition cursor-pointer ${
+                  selectedJobTypes.length === 0
+                    ? "bg-[#014E9C] text-white border-[#014E9C] shadow-xs"
+                    : "bg-white text-[#0B1F4B] border-slate-200 hover:border-[#014E9C]/50"
+                }`}
+              >
+                <span>All Openings</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedJobTypes(["Full Time"])}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-bold border transition cursor-pointer ${
+                  selectedJobTypes.length === 1 && selectedJobTypes[0] === "Full Time"
+                    ? "bg-[#014E9C] text-white border-[#014E9C] shadow-xs"
+                    : "bg-white text-[#0B1F4B] border-slate-200 hover:border-[#014E9C]/50"
+                }`}
+              >
+                <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                <span>Full-Time Jobs</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedJobTypes(["Part Time"])}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-bold border transition cursor-pointer ${
+                  selectedJobTypes.length === 1 && selectedJobTypes[0] === "Part Time"
+                    ? "bg-[#014E9C] text-white border-[#014E9C] shadow-xs"
+                    : "bg-white text-[#0B1F4B] border-slate-200 hover:border-[#014E9C]/50"
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>Part-Time</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedJobTypes(["Internship"])}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-bold border transition cursor-pointer ${
+                  selectedJobTypes.length === 1 && selectedJobTypes[0] === "Internship"
+                    ? "bg-[#FF6B00] text-white border-[#FF6B00] shadow-xs"
+                    : "bg-white text-[#0B1F4B] border-slate-200 hover:border-[#FF6B00]/60"
+                }`}
+              >
+                <GraduationCap className="w-4 h-4 shrink-0" />
+                <span>Internships</span>
+              </button>
+            </div>
+
             {/* Top Bar above Job List: Responsive Filters button + verified count + Sort */}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-3">

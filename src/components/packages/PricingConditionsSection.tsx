@@ -37,19 +37,19 @@ export const PricingConditionsSection: React.FC = () => {
             <li className="flex items-start gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] mt-1.5 shrink-0" />
               <span>
-                <strong className="text-slate-800">Standard &amp; Professional Packages:</strong> Advance payment or agreed milestone payment prior to profile dispatch.
+                <strong className="text-slate-800">Free Access &amp; Quick Hire:</strong> Self-service job posting in app &amp; web with 10-day / 30-day validity and 10 / 75 candidate limits.
               </span>
             </li>
             <li className="flex items-start gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] mt-1.5 shrink-0" />
               <span>
-                <strong className="text-slate-800">End-to-End Recruitment:</strong> Performance-linked billing based strictly on successful joining of the selected candidate.
+                <strong className="text-slate-800">Pro Hire &amp; Elite Hire:</strong> 50% advance payment; complete end-to-end recruitment &amp; 15-day* closure managed by our dedicated team.
               </span>
             </li>
             <li className="flex items-start gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] mt-1.5 shrink-0" />
               <span>
-                <strong className="text-slate-800">Workforce Partner:</strong> Billed on a structured monthly or annual corporate agreement with custom SLA terms.
+                <strong className="text-slate-800">Replacement Assurance:</strong> Up to 1 free replacement within 30 days (Pro Hire) or up to 2 free replacements within 90 days (Elite Hire).
               </span>
             </li>
           </ul>

@@ -653,7 +653,7 @@ export default function HeroPage() {
                   </svg>
                 </div>
 
-                {/* Floating card 1 — 1000+ Jobs (left side) */}
+                {/* Floating card 1 — Active Opportunities (left side) */}
                 <div className="float-card fa scale-90 sm:scale-100" style={{ top: "34%", left: "4px", zIndex: 30, minWidth: "160px" }}>
                   <div style={{
                     width: "36px", height: "36px", borderRadius: "10px", background: "#FFE9D6",
@@ -662,7 +662,7 @@ export default function HeroPage() {
                     <BriefcaseIcon s={18} />
                   </div>
                   <div>
-                    <div style={{ fontFamily: "'Poppins',sans-serif", fontWeight: 700, fontSize: "14px", color: "#0B1F4B", lineHeight: 1.2 }}>1000+</div>
+                    <div style={{ fontFamily: "'Poppins',sans-serif", fontWeight: 700, fontSize: "14px", color: "#0B1F4B", lineHeight: 1.2 }}>100+</div>
                     <div style={{ fontFamily: "'Poppins',sans-serif", fontSize: "10px", color: "#5B6580" }}>Active Opportunities</div>
                   </div>
                 </div>
@@ -717,9 +717,9 @@ export default function HeroPage() {
           {/* ══════════════ STATS BAR (RESPONSIVE) ═══════════════════════════════ */}
           <section className="px-4 sm:px-6 lg:px-8 pb-8 lg:pb-6 pt-2 max-w-[1400px] mx-auto w-full shrink-0">
             <div className="bg-white rounded-2xl overflow-hidden shadow-[0_8px_30px_rgba(11,31,75,0.06)] grid grid-cols-2 lg:grid-cols-4 border border-slate-100 divide-y divide-x-0 sm:divide-y-0 divide-slate-100">
-              <StatItem icon={<BriefcaseIcon s={22} />} number="5,000+" label="Job Openings" />
-              <StatItem icon={<BuildingIcon s={22} />} number="1,200+" label="Trusted Companies" />
-              <StatItem icon={<UsersIcon s={22} />} number="50,000+" label="Students Placed" />
+              <StatItem icon={<BriefcaseIcon s={22} />} number="100+" label="Job Openings" />
+              <StatItem icon={<BuildingIcon s={22} />} number="50+" label="Trusted Companies" />
+              <StatItem icon={<UsersIcon s={22} />} number="500+" label="Students Placed" />
               <StatItem icon={<StarIcon s={22} />} number="95%" label="Positive Feedback" isLast />
             </div>
           </section>

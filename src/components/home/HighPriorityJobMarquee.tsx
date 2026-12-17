@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { jobsService } from "@/services/jobs.service";
 import { Job } from "@/types";
-import { formatSalary } from "@/lib/utils";
+import { formatSalary, normalizeCompanyNameKey } from "@/lib/utils";
 import { MapPin, Flame, ChevronRight } from "lucide-react";
 
 // Fallback featured high-priority jobs to ensure continuous smooth rendering
@@ -70,21 +70,46 @@ const FALLBACK_PRIORITY_JOBS: Partial<Job>[] = [
 
 export default function HighPriorityJobMarquee() {
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [scrollDistance, setScrollDistance] = useState(0);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadJobs() {
       try {
-        const fetched = await jobsService.getJobs({ limit: 15, sortBy: "latest" });
+        const fetched = await jobsService.getJobs({ limit: 50, sortBy: "latest" });
         if (isMounted && Array.isArray(fetched) && fetched.length > 0) {
-          // Sort with external and high-priority jobs at the forefront
+          // Sort non-external real-logo company jobs first, then external jobs, newest first
           const sorted = [...fetched].sort((a, b) => {
-            if (a.isExternal && !b.isExternal) return -1;
-            if (!a.isExternal && b.isExternal) return 1;
+            const aExt = Boolean(a.isExternal);
+            const bExt = Boolean(b.isExternal);
+            if (!aExt && bExt) return -1;
+            if (aExt && !bExt) return 1;
             return new Date(b.postedDate || 0).getTime() - new Date(a.postedDate || 0).getTime();
           });
-          setJobs(sorted);
+
+          // Deduplicate strictly so each company and each logo appears only ONCE
+          const uniqueJobs: Job[] = [];
+          const seenCompanies = new Set<string>();
+          const seenLogos = new Set<string>();
+
+          for (const job of sorted) {
+            const compKey = normalizeCompanyNameKey(job.company?.name);
+            const rawLogo = job.isExternal
+              ? "/wegrow-logo.png"
+              : (job.company?.logo || "/wegrow-logo.png").split("?")[0].trim().toLowerCase();
+
+            if (!compKey || seenCompanies.has(compKey) || seenLogos.has(rawLogo)) {
+              continue;
+            }
+            seenCompanies.add(compKey);
+            seenLogos.add(rawLogo);
+            uniqueJobs.push(job);
+          }
+
+          setJobs(uniqueJobs.length > 0 ? uniqueJobs : (FALLBACK_PRIORITY_JOBS as Job[]));
         } else if (isMounted) {
           setJobs(FALLBACK_PRIORITY_JOBS as Job[]);
         }
@@ -103,8 +128,31 @@ export default function HighPriorityJobMarquee() {
 
   const displayJobs = jobs.length > 0 ? jobs : (FALLBACK_PRIORITY_JOBS as Job[]);
 
-  // Duplicate items for infinite seamless scroll
-  const marqueeItems = [...displayJobs, ...displayJobs];
+  useEffect(() => {
+    const measure = () => {
+      const vp = viewportRef.current;
+      const tr = trackRef.current;
+      if (!vp || !tr) return;
+      const dist = Math.max(0, tr.scrollWidth - vp.clientWidth);
+      setScrollDistance(dist);
+    };
+
+    measure();
+    const rafId = window.requestAnimationFrame(measure);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) {
+      if (viewportRef.current) ro.observe(viewportRef.current);
+      if (trackRef.current) ro.observe(trackRef.current);
+    }
+    window.addEventListener("resize", measure);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [jobs]);
+
+  const marqueeItems = displayJobs;
 
   return (
     <div className="relative w-full bg-gradient-to-r from-[#0B1F4B] via-[#0E2864] to-[#0B1F4B] text-white border-y border-blue-900/60 shadow-[0_4px_20px_rgba(11,31,75,0.18)] select-none z-30 overflow-hidden py-2 sm:py-2.5">
@@ -120,13 +168,26 @@ export default function HighPriorityJobMarquee() {
         </div>
 
         {/* Marquee Scroller Container */}
-        <div className="relative flex-1 overflow-hidden min-w-0">
+        <div ref={viewportRef} className="relative flex-1 overflow-hidden min-w-0">
           {/* Gradient fade edge masks */}
           <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-r from-[#0B1F4B] to-transparent z-10" />
           <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-l from-[#0B1F4B] to-transparent z-10" />
 
           {/* Scrolling Track */}
-          <div className="marquee-jobs-track flex items-center gap-3 sm:gap-4 will-change-transform">
+          <div
+            ref={trackRef}
+            className={`flex flex-nowrap items-center gap-3 sm:gap-4 w-max will-change-transform ${
+              scrollDistance > 0 ? "marquee-jobs-track" : ""
+            }`}
+            style={
+              scrollDistance > 0
+                ? ({
+                    "--jobs-scroll-dist": `-${scrollDistance}px`,
+                    "--jobs-marquee-duration": `${Math.max(24, Math.round((scrollDistance / 60) * 2))}s`,
+                  } as React.CSSProperties)
+                : undefined
+            }
+          >
             {marqueeItems.map((job, idx) => {
               const uniqueKey = `${job.id}-${idx}`;
               // Always navigate to the dedicated Job Details page first
@@ -212,15 +273,18 @@ export default function HighPriorityJobMarquee() {
           0% {
             transform: translateX(0);
           }
+          50% {
+            transform: translateX(var(--jobs-scroll-dist, 0px));
+          }
           100% {
-            transform: translateX(-50%);
+            transform: translateX(0);
           }
         }
 
         .marquee-jobs-track {
           display: flex;
           width: max-content;
-          animation: marqueeJobsLoop 75s linear infinite;
+          animation: marqueeJobsLoop var(--jobs-marquee-duration, 45s) linear infinite;
         }
 
         .marquee-jobs-track:hover {

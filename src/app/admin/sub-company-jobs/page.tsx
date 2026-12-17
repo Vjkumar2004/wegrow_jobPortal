@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import {
   adminService,
+  CompanySizeOption,
   SubCompanyJob,
   LegacySubCompanyJob,
   ExistingSubCompanyOption,
@@ -15,6 +17,11 @@ import { formatDate, formatSalary, getCompanyLogoUrl, getCompanyLogoProxyUrl } f
 import HiringFlowSection, { HiringFlowMode } from "@/components/hr/HiringFlowSection";
 import { HiringTypePill } from "@/components/jobs/HiringTypeBadge";
 import Portal from "@/components/common/Portal";
+import {
+  JobCategoryToggle,
+  isInternshipCategory,
+} from "@/components/common/JobCategoryToggle";
+import { BenefitsSelector } from "@/components/common/BenefitsSelector";
 import {
   Building2,
   Plus,
@@ -41,6 +48,7 @@ import {
   Check,
   Calendar,
   ArrowRightLeft,
+  ArrowLeft,
 } from "lucide-react";
 
 const EXPERIENCE_OPTIONS = [
@@ -66,6 +74,14 @@ const DEFAULT_STAGES: HiringStage[] = [
   { step: "01", title: "Apply Online", desc: "Profile & resume screening" },
   { step: "02", title: "Interview Round", desc: "HR & role fit evaluation" },
   { step: "03", title: "Offer & Joining", desc: "Final selection & onboarding" },
+];
+
+const COMPANY_SIZE_OPTIONS: Array<{ value: CompanySizeOption; label: string }> = [
+  { value: "SIZE_1_10", label: "1-10 Employees" },
+  { value: "SIZE_11_50", label: "11-50 Employees" },
+  { value: "SIZE_51_200", label: "51-200 Employees" },
+  { value: "SIZE_201_500", label: "201-500 Employees" },
+  { value: "SIZE_500_PLUS", label: "500+ Employees" },
 ];
 
 const APP_STATUS_OPTIONS: Array<{
@@ -120,8 +136,16 @@ function getAppStatusBadgeStyle(status: string): string {
   }
 }
 
-export default function AdminSubCompanyJobsPage() {
-  const [activeTab, setActiveTab] = useState<"jobs" | "legacy" | "applications">("jobs");
+function AdminSubCompanyJobsContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const [activeTab, setActiveTab] = useState<"jobs" | "legacy" | "applications">(() => {
+    const t = searchParams?.get("tab");
+    if (t === "legacy" || t === "applications" || t === "jobs") return t;
+    return "jobs";
+  });
 
   // Jobs state
   const [jobs, setJobs] = useState<SubCompanyJob[]>([]);
@@ -146,7 +170,33 @@ export default function AdminSubCompanyJobsPage() {
   const [isLoadingApps, setIsLoadingApps] = useState(false);
   const [appSearch, setAppSearch] = useState("");
   const [appStatusFilter, setAppStatusFilter] = useState("ALL");
-  const [selectedJobFilter, setSelectedJobFilter] = useState("");
+  const [selectedJobFilter, setSelectedJobFilter] = useState(() => searchParams?.get("jobId") || "");
+
+  // Keep activeTab & jobId synced with browser URL history so browser Back returns to previous Sub-Company tab
+  useEffect(() => {
+    const urlTab = searchParams?.get("tab");
+    const nextTab: "jobs" | "legacy" | "applications" =
+      urlTab === "legacy" || urlTab === "applications" ? urlTab : "jobs";
+    const nextJobId = searchParams?.get("jobId") || "";
+    setActiveTab(nextTab);
+    setSelectedJobFilter(nextJobId);
+  }, [searchParams]);
+
+  const navigateToTab = useCallback(
+    (tab: "jobs" | "legacy" | "applications", jobId: string = "") => {
+      setActiveTab(tab);
+      setSelectedJobFilter(jobId);
+
+      const params = new URLSearchParams();
+      if (tab !== "jobs") params.set("tab", tab);
+      if (tab === "applications" && jobId) params.set("jobId", jobId);
+
+      const qs = params.toString();
+      const targetUrl = qs ? `${pathname}?${qs}` : pathname;
+      router.push(targetUrl, { scroll: false });
+    },
+    [pathname, router]
+  );
 
   // Existing DB Sub-Companies list (for picking without re-uploading logo)
   const [existingCompanies, setExistingCompanies] = useState<ExistingSubCompanyOption[]>([]);
@@ -164,6 +214,7 @@ export default function AdminSubCompanyJobsPage() {
   const [companyLogoStorageKey, setCompanyLogoStorageKey] = useState<string | null>(null);
   const [companyLogoPreview, setCompanyLogoPreview] = useState<string>("");
   const [companyIndustry, setCompanyIndustry] = useState("");
+  const [companySize, setCompanySize] = useState<CompanySizeOption | "">("");
   const [companyWebsite, setCompanyWebsite] = useState("");
   const [companyAbout, setCompanyAbout] = useState("");
 
@@ -302,6 +353,7 @@ export default function AdminSubCompanyJobsPage() {
     setCompanyLogoStorageKey(null);
     setCompanyLogoPreview("");
     setCompanyIndustry("");
+    setCompanySize("");
     setCompanyWebsite("");
     setCompanyAbout("");
     setTitle("");
@@ -333,6 +385,7 @@ export default function AdminSubCompanyJobsPage() {
     setCompanyLogoPreview(comp.logoUrl || "");
     setIsUsingSavedLogo(Boolean(comp.logoStorageKey || comp.logoUrl));
     setCompanyIndustry(comp.industry || "");
+    setCompanySize(comp.companySize || "");
     setCompanyWebsite(comp.website || "");
     setCompanyAbout(comp.about || "");
     if (!location.trim() && comp.location) {
@@ -355,6 +408,7 @@ export default function AdminSubCompanyJobsPage() {
         setIsUsingSavedLogo(true);
       }
       if (!companyIndustry.trim() && match.industry) setCompanyIndustry(match.industry);
+      if (!companySize && match.companySize) setCompanySize(match.companySize);
       if (!companyWebsite.trim() && match.website) setCompanyWebsite(match.website);
       if (!companyAbout.trim() && match.about) setCompanyAbout(match.about);
     } else if (selectedExistingCompanyId) {
@@ -380,6 +434,7 @@ export default function AdminSubCompanyJobsPage() {
       job.company?.logoUrl || getCompanyLogoUrl(job.company, job.company?.id) || ""
     );
     setCompanyIndustry(job.company?.industry || "");
+    setCompanySize(job.company?.companySize || "");
     setCompanyWebsite(job.company?.website || "");
     setCompanyAbout(job.company?.about || "");
     setTitle(job.title || "");
@@ -436,6 +491,7 @@ export default function AdminSubCompanyJobsPage() {
     setCompanyLogoStorageKey(job.matchedSubCompany?.logoStorageKey || null);
     setCompanyLogoPreview(job.matchedSubCompany?.logoUrl || "");
     setCompanyIndustry(job.matchedSubCompany?.industry || "");
+    setCompanySize(job.matchedSubCompany?.companySize || "");
     setCompanyWebsite(job.matchedSubCompany?.website || "");
     setCompanyAbout(job.matchedSubCompany?.about || "");
     setTitle(job.title || "");
@@ -511,6 +567,7 @@ export default function AdminSubCompanyJobsPage() {
       .slice(0, 10);
     setCompanyName("Krishna Motors");
     setCompanyIndustry("Automobile & Dealership");
+    setCompanySize("SIZE_11_50");
     setCompanyAbout("Authorized two-wheeler and four-wheeler dealership & service center.");
     setTitle("Service Advisor (சர்வீஸ் அட்வைசர்)");
     setLocation("Sivakasi, Tamil Nadu");
@@ -560,6 +617,7 @@ export default function AdminSubCompanyJobsPage() {
           ? companyLogoPreview
           : null,
       companyIndustry: companyIndustry.trim() || null,
+      companySize: companySize || null,
       companyWebsite: companyWebsite.trim() || null,
       companyAbout: companyAbout.trim() || null,
       title: title.trim(),
@@ -663,8 +721,7 @@ export default function AdminSubCompanyJobsPage() {
   };
 
   const handleOpenApplicantsForJob = (jobId: string) => {
-    setSelectedJobFilter(jobId);
-    setActiveTab("applications");
+    navigateToTab("applications", jobId);
   };
 
   const handleApplicationStatusChange = async (
@@ -764,7 +821,7 @@ export default function AdminSubCompanyJobsPage() {
 
           <button
             type="button"
-            onClick={() => setActiveTab("applications")}
+            onClick={() => navigateToTab("applications")}
             className="lg:col-span-3 bg-white rounded-2xl border border-[#EEF1F7] hover:border-[#1E5BE0] p-4 flex items-center gap-3.5 shadow-2xs text-left transition cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl bg-[#FFF0E6] text-[#FF6B00] flex items-center justify-center shrink-0">
@@ -783,7 +840,7 @@ export default function AdminSubCompanyJobsPage() {
           <div className="lg:col-span-6 bg-white rounded-2xl border border-[#EEF1F7] p-2 flex flex-wrap sm:flex-nowrap items-center gap-1.5 shadow-2xs">
             <button
               type="button"
-              onClick={() => setActiveTab("jobs")}
+              onClick={() => navigateToTab("jobs")}
               className={`flex-1 h-full py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 activeTab === "jobs"
                   ? "bg-[#1E5BE0] text-white shadow-xs"
@@ -795,7 +852,7 @@ export default function AdminSubCompanyJobsPage() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("legacy")}
+              onClick={() => navigateToTab("legacy")}
               className={`flex-1 h-full py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 activeTab === "legacy"
                   ? "bg-[#FF6B00] text-white shadow-xs"
@@ -807,10 +864,7 @@ export default function AdminSubCompanyJobsPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setSelectedJobFilter("");
-                setActiveTab("applications");
-              }}
+              onClick={() => navigateToTab("applications")}
               className={`flex-1 h-full py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 activeTab === "applications"
                   ? "bg-[#1E5BE0] text-white shadow-xs"
@@ -1164,6 +1218,28 @@ export default function AdminSubCompanyJobsPage() {
           /* TAB 3: DEDICATED SUB-COMPANY CANDIDATE APPLICATIONS SECTION    */
           /* ============================================================== */
           <div className="space-y-4">
+            {/* In-page Back Navigation Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => navigateToTab("jobs")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E3E8F0] hover:border-[#1E5BE0] text-xs font-bold text-[#0B1F4B] hover:text-[#1E5BE0] shadow-2xs transition cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Sub-Company Jobs</span>
+              </button>
+
+              {selectedJobFilter && (
+                <button
+                  type="button"
+                  onClick={() => navigateToTab("applications", "")}
+                  className="text-xs font-semibold text-[#1E5BE0] hover:underline cursor-pointer"
+                >
+                  Show All Sub-Company Applications
+                </button>
+              )}
+            </div>
+
             {/* Applicant Mini Stats */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
@@ -1579,7 +1655,24 @@ export default function AdminSubCompanyJobsPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block font-semibold text-[#0B1F4B] mb-1.5">
+                          Company Size <span className="text-[#6B7694] font-normal">(Optional)</span>
+                        </label>
+                        <select
+                          value={companySize}
+                          onChange={(e) => setCompanySize(e.target.value as CompanySizeOption | "")}
+                          className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] px-3.5 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
+                        >
+                          <option value="">Select Company Size...</option>
+                          {COMPANY_SIZE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                       <div>
                         <label className="block font-semibold text-[#0B1F4B] mb-1.5">
                           About Sub-Company <span className="text-[#6B7694] font-normal">(Optional)</span>
@@ -1611,18 +1704,36 @@ export default function AdminSubCompanyJobsPage() {
                   <div className="space-y-4 pt-3 border-t border-[#EEF1F7]">
                     <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#1E5BE0] border-b border-[#EEF1F7] pb-1.5 flex items-center gap-1.5">
                       <Briefcase className="w-3.5 h-3.5" />
-                      <span>2. Role, Location &amp; Monthly Salary</span>
+                      <span>2. Category, Role &amp; Monthly Compensation</span>
                     </h3>
+
+                    <JobCategoryToggle
+                      mode="enum"
+                      value={employmentType}
+                      onChange={(nextType) => {
+                        setEmploymentType(nextType as any);
+                        if (isInternshipCategory(nextType)) {
+                          setExperienceLabel("Internship Only");
+                        } else if (experienceLabel === "Internship Only") {
+                          setExperienceLabel("Fresher (0 - 1 yr)");
+                        }
+                      }}
+                    />
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
                         <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                          Job Title <span className="text-rose-500">*</span>
+                          {isInternshipCategory(employmentType) ? "Internship Title" : "Job Title"}{" "}
+                          <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="text"
                           required
-                          placeholder="e.g. Service Advisor"
+                          placeholder={
+                            isInternshipCategory(employmentType)
+                              ? "e.g. Digital Marketing Intern"
+                              : "e.g. Service Advisor"
+                          }
                           value={title}
                           onChange={(e) => setTitle(e.target.value)}
                           className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] px-3.5 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
@@ -1657,7 +1768,7 @@ export default function AdminSubCompanyJobsPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block font-semibold text-[#0B1F4B] mb-1.5">
                           Experience
@@ -1672,22 +1783,6 @@ export default function AdminSubCompanyJobsPage() {
                               {opt.label}
                             </option>
                           ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                          Job Type
-                        </label>
-                        <select
-                          value={employmentType}
-                          onChange={(e) => setEmploymentType(e.target.value as any)}
-                          className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] px-3.5 py-2.5 rounded-xl focus:outline-none"
-                        >
-                          <option value="FULL_TIME">Full Time</option>
-                          <option value="PART_TIME">Part Time</option>
-                          <option value="INTERNSHIP">Internship</option>
-                          <option value="CONTRACT">Contract</option>
                         </select>
                       </div>
 
@@ -1708,7 +1803,11 @@ export default function AdminSubCompanyJobsPage() {
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
-                      <span className="font-semibold text-[#0B1F4B]">Monthly Salary &amp; Expiry Date</span>
+                      <span className="font-semibold text-[#0B1F4B]">
+                        {isInternshipCategory(employmentType)
+                          ? "Monthly Stipend & Expiry Date"
+                          : "Monthly Salary & Expiry Date"}
+                      </span>
                       <label className="inline-flex items-center gap-2 font-semibold text-[#0B1F4B] cursor-pointer">
                         <input
                           type="checkbox"
@@ -1722,14 +1821,20 @@ export default function AdminSubCompanyJobsPage() {
                           }}
                           className="rounded accent-[#1E5BE0]"
                         />
-                        <span>Disclose Monthly Salary</span>
+                        <span>
+                          {isInternshipCategory(employmentType)
+                            ? "Disclose Monthly Stipend"
+                            : "Disclose Monthly Salary"}
+                        </span>
                       </label>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
                         <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                          Min Monthly Salary (₹)
+                          {isInternshipCategory(employmentType)
+                            ? "Min Monthly Stipend (₹)"
+                            : "Min Monthly Salary (₹)"}
                         </label>
                         <input
                           type="number"
@@ -1744,7 +1849,9 @@ export default function AdminSubCompanyJobsPage() {
 
                       <div>
                         <label className="block font-semibold text-[#0B1F4B] mb-1.5">
-                          Max Monthly Salary (₹)
+                          {isInternshipCategory(employmentType)
+                            ? "Max Monthly Stipend (₹)"
+                            : "Max Monthly Salary (₹)"}
                         </label>
                         <input
                           type="number"
@@ -1860,31 +1967,13 @@ export default function AdminSubCompanyJobsPage() {
 
                   {/* Section 5: Perks & Publish */}
                   <div className="space-y-3 pt-3 border-t border-[#EEF1F7]">
-                    <label className="block font-semibold text-[#0B1F4B]">Perks &amp; Benefits</label>
-                    <div className="flex flex-wrap gap-2">
-                      {POPULAR_BENEFITS.map((b) => {
-                        const active = selectedBenefits.includes(b);
-                        return (
-                          <button
-                            key={b}
-                            type="button"
-                            onClick={() =>
-                              setSelectedBenefits((prev) =>
-                                prev.includes(b) ? prev.filter((x) => x !== b) : [...prev, b]
-                              )
-                            }
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold border cursor-pointer ${
-                              active
-                                ? "bg-[#1E5BE0] text-white border-[#1E5BE0]"
-                                : "bg-[#F8FAFD] text-[#6B7694] border-[#E3E8F0]"
-                            }`}
-                          >
-                            {active && <Check className="w-3 h-3" />}
-                            <span>{b}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <BenefitsSelector
+                      selectedBenefits={selectedBenefits}
+                      onChange={setSelectedBenefits}
+                      presets={POPULAR_BENEFITS}
+                      title="Perks & Custom Benefits"
+                      subtitle="Select preset perks or type your own custom benefits (comma-separated supported)."
+                    />
 
                     {isConvertingLegacy && (editingJob as LegacySubCompanyJob | null)?.subCompanyName && (
                       <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FFFBF7] border border-[#ffd8bd] text-xs text-[#0B1F4B] cursor-pointer">
@@ -1958,5 +2047,22 @@ export default function AdminSubCompanyJobsPage() {
         )}
       </div>
     </AdminLayout>
+  );
+}
+
+export default function AdminSubCompanyJobsPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <AdminLayout>
+          <div className="p-8 flex items-center justify-center min-h-[50vh] text-xs font-semibold text-[#6B7694] gap-2">
+            <Loader2 className="w-5 h-5 animate-spin text-[#1E5BE0]" />
+            <span>Loading Sub-Company Studio...</span>
+          </div>
+        </AdminLayout>
+      }
+    >
+      <AdminSubCompanyJobsContent />
+    </React.Suspense>
   );
 }

@@ -502,7 +502,7 @@ export default function PrivacyPolicyPage() {
                 <div className="flex items-start gap-2 text-slate-700 pt-1 border-t border-slate-200">
                   <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Corporate Headquarters:</strong> 193, 1A, Ayyappan Kovil, Opposite Naturals Salon &amp; Spa, Downstairs, Parasakthi Colony, Sivakasi – 626123, Virudhunagar District, Tamil Nadu, India.
+                    <strong>Corporate Headquarters:</strong> 193, 1A, Ayyappan Kovil Opposite, Naturals Salon Downstairs, Sivakasi – 626123, Virudhunagar District, Tamil Nadu, India.
                   </span>
                 </div>
               </div>

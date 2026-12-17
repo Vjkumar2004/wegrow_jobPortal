@@ -16,6 +16,23 @@ html {
   }
 }
 
+/* Indic scripts (Tamil, Malayalam, Kannada, Telugu, Hindi) are wider & taller;
+   scale rem typography slightly and allow clean wrapping inside buttons/links without clipping */
+html[data-locale-indic="true"] {
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  html[data-locale-indic="true"] {
+    font-size: 13px;
+  }
+}
+
+html[data-locale-indic="true"] button,
+html[data-locale-indic="true"] a {
+  overflow-wrap: break-word;
+}
+
 
 :root {
   --background: 40 33% 98%;

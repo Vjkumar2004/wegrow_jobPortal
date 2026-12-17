@@ -23,6 +23,7 @@ import {
   Briefcase,
 } from "lucide-react";
 import { Button } from "@/components/common/Button";
+import { UserTermsModal } from "@/components/common/UserTermsModal";
 import { authService } from "@/services/auth.service";
 
 export default function StudentRegisterPage() {
@@ -40,6 +41,8 @@ export default function StudentRegisterPage() {
   const [termsAccepted, setTermsAccepted] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [registeredUserId, setRegisteredUserId] = useState<string | undefined>(undefined);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,8 +70,13 @@ export default function StudentRegisterPage() {
         password,
         role: "STUDENT",
       });
-      // Backend creates user with PENDING_VERIFICATION status and requires OTP verification
-      router.push(`/verify-email?email=${encodeURIComponent(email)}&role=STUDENT`);
+      const createdId = (res as { data?: { user?: { id?: string } } })?.data?.user?.id;
+      setRegisteredUserId(createdId);
+      if (createdId && typeof window !== "undefined") {
+        localStorage.setItem(`wegrow_pending_terms_${createdId}`, "1");
+      }
+      // Show mandatory Terms & Conditions before proceeding to email verification
+      setShowTermsModal(true);
     } catch (err: unknown) {
       const msg = typeof err === "object" && err !== null && "response" in err
         ? ((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Registration failed. Email might already be registered.")
@@ -511,6 +519,18 @@ export default function StudentRegisterPage() {
           <p>© {new Date().getFullYear()} WeGrow Skill Campus. All rights reserved.</p>
         </div>
       </div>
+
+      <UserTermsModal
+        isOpen={showTermsModal}
+        role="STUDENT"
+        userId={registeredUserId}
+        userName={name}
+        userEmail={email}
+        onAccepted={() => {
+          setShowTermsModal(false);
+          router.push(`/verify-email?email=${encodeURIComponent(email)}&role=STUDENT`);
+        }}
+      />
     </div>
   );
 }

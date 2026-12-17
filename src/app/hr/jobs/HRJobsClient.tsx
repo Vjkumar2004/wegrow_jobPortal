@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import PostJobModal from "@/components/hr/PostJobModal";
 import HRJobDetailsModal from "@/components/hr/HRJobDetailsModal";
+import { PlanQuotaBanner } from "@/components/hr/PlanQuotaBanner";
+import { extractApiErrorMessage } from "@/lib/planEntitlements";
 
 export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
   const queryClient = useQueryClient();
@@ -90,12 +92,15 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
       queryClient.setQueryData<Job[]>(["hr-jobs"], (prev) =>
         (prev ?? []).map((j) => (j.id === id ? { ...j, status: isPublished ? "Paused" : "Published" } as Job : j))
       );
+      queryClient.invalidateQueries({ queryKey: ["hr-company"] });
       setSelectedJobForView((prev) =>
         prev && prev.id === id ? ({ ...prev, status: isPublished ? "Paused" : "Published" } as Job) : prev
       );
       showToast(`Job "${target.title}" is now ${isPublished ? "Paused" : "Published"}!`);
-    } catch {
-      showToast(`Failed to update status for "${target.title}".`);
+    } catch (err: any) {
+      showToast(
+        extractApiErrorMessage(err, `Failed to update status for "${target.title}".`)
+      );
     }
   };
 
@@ -211,6 +216,9 @@ export default function HRJobsClient({ initialJobs }: { initialJobs: Job[] }) {
           <span>Post New Job Opening</span>
         </button>
       </div>
+
+      {/* 1.5 Active Package & Recruitment Quota Banner */}
+      <PlanQuotaBanner />
 
       {/* 2. Quick Metrics Row (4 Cards) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

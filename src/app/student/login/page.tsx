@@ -6,9 +6,9 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Mail,
-  Lock,
-  Eye,
-  EyeOff,
+  Phone,
+  User,
+  MapPin,
   GraduationCap,
   Sparkles,
   ArrowRight,
@@ -16,87 +16,55 @@ import {
   TrendingUp,
   Building2,
   Award,
-  ArrowLeft,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/common/Button";
-import { authService } from "@/services/auth.service";
-import { authApi } from "@/lib/api/auth.api";
+import { authApi, type OtpVerifyResponseData } from "@/lib/api/auth.api";
 import { PageLoader } from "@/components/common/PageLoader";
 import { getAvatarUrl } from "@/lib/utils";
 import { Msg91OtpLogin } from "@/components/auth/Msg91OtpLogin";
+import { EmailOtpLogin } from "@/components/auth/EmailOtpLogin";
+import { LanguageButton } from "@/components/common/LanguageButton";
+import { UserTermsModal } from "@/components/common/UserTermsModal";
+import { useLanguage } from "@/context/LanguageContext";
 import type { ApiResponse, LoginResponseData } from "@/types/api";
+
+type OtpLoginTab = "mobile" | "email";
 
 function StudentLoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useLanguage();
   const redirectUrl = searchParams.get("redirect") || "/student/dashboard";
+  const initialTab: OtpLoginTab = searchParams.get("tab") === "email" ? "email" : "mobile";
 
-  const [loginMethod, setLoginMethod] = useState<"password" | "otp">("password");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
+  const [otpTab, setOtpTab] = useState<OtpLoginTab>(initialTab);
   const [error, setError] = useState(
     searchParams.get("error") === "suspended"
       ? "Your account has been suspended. Please contact platform support."
       : ""
   );
 
-  // Forgot password modal state
-  const [fpStep, setFpStep] = useState<"closed" | "email" | "otp" | "newpass">("closed");
-  const [fpEmail, setFpEmail] = useState("");
-  const [fpOtp, setFpOtp] = useState("");
-  const [fpNewPass, setFpNewPass] = useState("");
-  const [fpConfirmPass, setFpConfirmPass] = useState("");
-  const [fpError, setFpError] = useState("");
-  const [fpLoading, setFpLoading] = useState(false);
-  const [fpSuccess, setFpSuccess] = useState("");
+  // Quick onboarding state if a brand-new candidate verifies via OTP
+  const [onboardingToken, setOnboardingToken] = useState<string | null>(null);
+  const [fullName, setFullName] = useState("");
+  const [location, setLocation] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [degree, setDegree] = useState("");
+  const [isOnboardingSubmitting, setIsOnboardingSubmitting] = useState(false);
+  const [pendingTermsSession, setPendingTermsSession] = useState<ApiResponse<
+    LoginResponseData | OtpVerifyResponseData
+  > | null>(null);
 
-  const handleForgotRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!fpEmail.trim()) { setFpError("Please enter your email address."); return; }
-    setFpLoading(true); setFpError("");
-    try {
-      await authApi.forgotPassword(fpEmail, "STUDENT");
-      setFpStep("otp");
-    } catch (err: any) {
-      setFpError(err?.response?.data?.message || "Failed to send reset code. Please try again.");
-    } finally { setFpLoading(false); }
-  };
-
-  const handleForgotVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!fpOtp.trim()) { setFpError("Please enter the OTP sent to your email."); return; }
-    setFpLoading(true); setFpError("");
-    try {
-      await authApi.verifyResetCode(fpEmail, fpOtp);
-      setFpStep("newpass");
-    } catch (err: any) {
-      setFpError(err?.response?.data?.message || "Invalid or expired OTP. Please try again.");
-    } finally { setFpLoading(false); }
-  };
-
-  const handleForgotReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (fpNewPass !== fpConfirmPass) { setFpError("Passwords do not match."); return; }
-    if (fpNewPass.length < 8) { setFpError("Password must be at least 8 characters."); return; }
-    setFpLoading(true); setFpError("");
-    try {
-      await authApi.resetPassword(fpEmail, fpOtp, fpNewPass);
-      setFpSuccess("Password reset successfully! You can now log in with your new password.");
-      setTimeout(() => setFpStep("closed"), 2000);
-    } catch (err: any) {
-      setFpError(err?.response?.data?.message || "Failed to reset password. Please try again.");
-    } finally { setFpLoading(false); }
-  };
-
-  const handleAuthSuccess = (res: ApiResponse<LoginResponseData>) => {
+  const completeRedirectForSession = (res: ApiResponse<LoginResponseData | OtpVerifyResponseData>) => {
     const loggedUser = res.data?.user;
-    const studentProf = loggedUser?.studentProfile;
+    if (!loggedUser) return;
+
+    const studentProf = loggedUser.studentProfile;
     const resolvedAvatar =
-      loggedUser?.avatarUrl ||
-      loggedUser?.avatar ||
+      loggedUser.avatarUrl ||
+      loggedUser.avatar ||
       studentProf?.avatarUrl ||
       studentProf?.avatar ||
       studentProf?.photoUrl ||
@@ -110,7 +78,7 @@ function StudentLoginContent() {
       );
     }
 
-    const userRole = loggedUser?.role;
+    const userRole = loggedUser.role;
     if (userRole === "ADMIN") {
       router.push("/admin/dashboard");
     } else if (userRole === "HR") {
@@ -120,74 +88,56 @@ function StudentLoginContent() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleOtpSuccess = (res: ApiResponse<OtpVerifyResponseData>) => {
+    const data = res.data;
+    if (data?.requiresRoleSelection && data?.onboardingToken) {
+      setError("");
+      setOnboardingToken(data.onboardingToken);
+      setContactEmail(data.verifiedEmail || "");
+      setContactPhone(data.verifiedPhone || "");
+      return;
+    }
+
+    completeRedirectForSession(res);
+  };
+
+  const handleCompleteOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
+    if (!onboardingToken) return;
     setError("");
 
-    try {
-      const res = await authService.login({
-        email: email.trim(),
-        password,
-        role: "STUDENT",
-      });
-      handleAuthSuccess(res);
-    } catch (err: unknown) {
-      const errorObj = err as {
-        response?: {
-          status?: number;
-          data?: { error?: { code?: string }; message?: string };
-        };
-      };
-      const status = errorObj?.response?.status;
-      const code = errorObj?.response?.data?.error?.code;
-      const message = errorObj?.response?.data?.message;
+    if (fullName.trim().length < 2) {
+      setError("Please enter your full name (at least 2 characters).");
+      return;
+    }
+    if (location.trim().length < 2) {
+      setError("Please enter your city or location.");
+      return;
+    }
 
-      if (
-        status === 403 &&
-        (code === "ROLE_MISMATCH" || message?.includes("Recruiter") || message?.includes("Student"))
-      ) {
-        authService.logout();
-        setError(
-          message || "This account is registered as a Recruiter/HR. Please use the Recruiter login portal."
-        );
-      } else if (
-        status === 403 &&
-        (code === "APPLICATION_REJECTED" ||
-          code === "REJECTED" ||
-          message?.toLowerCase().includes("reject"))
-      ) {
-        authService.logout();
-        setError(
-          "Your application has been rejected by the administrator. Please contact support for further details."
-        );
-      } else if (
-        status === 403 &&
-        (code === "ACCOUNT_SUSPENDED" ||
-          message?.toLowerCase().includes("suspended"))
-      ) {
-        authService.logout();
-        setError(
-          "Your account has been suspended. Please contact platform support."
-        );
-      } else if (status === 401 || code === "INVALID_CREDENTIALS") {
-        setError("Invalid email or password.");
-      } else if (
-        status === 403 &&
-        (code === "EMAIL_NOT_VERIFIED" || message?.includes("verify your email"))
-      ) {
-        router.push(
-          `/verify-email?email=${encodeURIComponent(email)}&role=STUDENT`
-        );
-      } else if (status === 400) {
-        setError(
-          message || "Invalid login request. Please check your credentials."
-        );
-      } else {
-        setError(message || "Invalid email or password.");
+    setIsOnboardingSubmitting(true);
+    try {
+      const res = await authApi.completeSeekerOnboarding({
+        onboardingToken,
+        fullName: fullName.trim(),
+        location: location.trim(),
+        ...(contactEmail.trim() ? { email: contactEmail.trim().toLowerCase() } : {}),
+        ...(contactPhone.trim() ? { phone: contactPhone.trim() } : {}),
+        ...(degree.trim() ? { degree: degree.trim() } : {}),
+      });
+      const createdUserId = res.data?.user?.id;
+      if (createdUserId && typeof window !== "undefined") {
+        localStorage.setItem(`wegrow_pending_terms_${createdUserId}`, "1");
       }
+      setPendingTermsSession(res);
+    } catch (err: unknown) {
+      const message =
+        typeof err === "object" && err !== null && "response" in err
+          ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
+          : undefined;
+      setError(message || "Failed to complete candidate setup. Please try again.");
     } finally {
-      setIsLoading(false);
+      setIsOnboardingSubmitting(false);
     }
   };
 
@@ -213,15 +163,15 @@ function StudentLoginContent() {
         <div className="relative z-10 flex items-center justify-between">
           <Link
             href="/"
-            className="inline-block group focus:outline-none transition-transform duration-200 hover:scale-105"
+            className="inline-flex items-center bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-2xl shadow-lg border border-white/40 group focus:outline-none transition-transform duration-200 hover:scale-[1.03]"
             aria-label="WeGrow Skill Campus Home"
           >
-            <div className="relative w-40 sm:w-44 h-10 sm:h-11">
+            <div className="relative w-36 sm:w-40 h-9 sm:h-10">
               <Image
                 src="/wegrow-portal-logo.png"
                 alt="WeGrow Skill Campus"
                 fill
-                className="object-contain object-left drop-shadow-[0_0_1px_rgba(255,255,255,0.85)] drop-shadow-[0_2px_8px_rgba(255,255,255,0.2)]"
+                className="object-contain object-left"
                 priority
               />
             </div>
@@ -293,8 +243,11 @@ function StudentLoginContent() {
         </div>
       </div>
 
-      {/* ================= RIGHT SIDE: DUAL ADAPTIVE FORM AREA ================= */}
-      <div className="w-full lg:w-1/2 flex flex-col justify-between py-8 sm:py-10 px-4 sm:px-12 xl:px-20 overflow-y-auto">
+      {/* ================= RIGHT SIDE: SEAMLESS OPEN PREMIUM WORKSPACE ================= */}
+      <div className="relative w-full lg:w-1/2 flex flex-col justify-between py-8 sm:py-10 px-4 sm:px-12 xl:px-20 overflow-y-auto bg-gradient-to-br from-white via-[#FCFBF9] to-[#F4F7FC]">
+        {/* Subtle ambient accent */}
+        <div className="pointer-events-none absolute -top-28 -right-28 w-80 h-80 rounded-full bg-[#1E5BE0]/5 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -left-28 w-80 h-80 rounded-full bg-[#FF6B00]/5 blur-3xl" />
         {/* --- MOBILE-ONLY TOP HEADER (Brand Logo + Home Link) --- */}
         <div className="flex lg:hidden items-center justify-between pb-4 border-b border-slate-200/80 mb-6">
           <Link href="/" className="inline-block focus:outline-none" aria-label="WeGrow Skill Campus Home">
@@ -308,16 +261,19 @@ function StudentLoginContent() {
               />
             </div>
           </Link>
-          <Link
-            href="/"
-            className="text-xs font-semibold text-slate-500 hover:text-[#014E9C]"
-          >
-            ← Home
-          </Link>
+          <div className="flex items-center gap-2">
+            <LanguageButton compact />
+            <Link
+              href="/"
+              className="text-xs font-semibold text-slate-500 hover:text-[#014E9C]"
+            >
+              ← Home
+            </Link>
+          </div>
         </div>
 
-        {/* --- FORM WRAPPER: Responsive (Elevated Card on Mobile, Classic Spacious on Desktop) --- */}
-        <div className="max-w-md w-full mx-auto my-auto py-2 lg:py-4">
+        {/* --- FORM WRAPPER: Seamless Open Layout on Desktop, Card on Mobile --- */}
+        <div className="relative z-10 max-w-md w-full mx-auto my-auto py-2 lg:py-4">
           {/* MOBILE ONLY: Role Switcher Pill */}
           <div className="lg:hidden bg-slate-200/70 p-1 rounded-xl mb-5 flex items-center">
             <button
@@ -336,19 +292,25 @@ function StudentLoginContent() {
             </Link>
           </div>
 
-          {/* Form Container: Card on mobile (bg-white rounded-3xl p-6 shadow-sm), Seamless on desktop */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_8px_30px_rgba(1,78,156,0.06)] border border-slate-100 lg:bg-transparent lg:rounded-none lg:p-0 lg:shadow-none lg:border-none">
-            {/* --- DESKTOP HEADER (Classic Left-aligned) --- */}
-            <div className="hidden lg:block mb-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-[#014E9C] text-xs font-bold uppercase tracking-wider mb-3">
-                <GraduationCap className="w-4 h-4 text-[#014E9C]" />
-                Candidate Portal
+            {/* --- DESKTOP HEADER --- */}
+            <div className="hidden lg:block mb-7">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50/90 border border-blue-100 text-[#014E9C] text-[11px] font-bold uppercase tracking-wider">
+                  <GraduationCap className="w-3.5 h-3.5 text-[#014E9C]" />
+                  <span>{t("web.candidateLogin")}</span>
+                </div>
+                <LanguageButton compact />
               </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                Welcome back, Candidate
+              <h2 className="text-[28px] xl:text-[32px] font-extrabold text-[#0B1F4B] tracking-tight leading-tight">
+                {otpTab === "email"
+                  ? "Sign In with Email"
+                  : t("auth.welcomeMobileTitle")}
               </h2>
-              <p className="text-sm text-slate-500 mt-1.5">
-                Sign in to manage your job applications, view shortlisted status, and attend upcoming interviews.
+              <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                {otpTab === "email"
+                  ? "Instant 6-digit verification code sent to your email."
+                  : t("auth.welcomeMobileSub")}
               </p>
             </div>
 
@@ -358,7 +320,7 @@ function StudentLoginContent() {
                 Welcome back 👋
               </h2>
               <p className="text-xs text-[#6B7694] mt-1.5 leading-relaxed max-w-xs mx-auto">
-                Sign in with your candidate credentials to access jobs and interviews.
+                Verify with Mobile or Email OTP to access jobs and interviews.
               </p>
             </div>
 
@@ -370,162 +332,208 @@ function StudentLoginContent() {
               </div>
             )}
 
-            {/* Login Method Switcher */}
-            <div className="bg-slate-100 p-1 rounded-xl mb-5 flex items-center">
-              <button
-                type="button"
-                onClick={() => { setLoginMethod("password"); setError(""); }}
-                className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg transition cursor-pointer ${
-                  loginMethod === "password"
-                    ? "bg-white text-[#014E9C] shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Email &amp; Password
-              </button>
-              <button
-                type="button"
-                onClick={() => { setLoginMethod("otp"); setError(""); }}
-                className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg transition cursor-pointer ${
-                  loginMethod === "otp"
-                    ? "bg-white text-[#014E9C] shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Mobile OTP
-              </button>
-            </div>
-
-            {loginMethod === "otp" ? (
-              <Msg91OtpLogin
-                role="STUDENT"
-                onSuccess={handleAuthSuccess}
-                onError={setError}
-              />
-            ) : (
-            /* Form */
-            <form className="space-y-4" onSubmit={handleSubmit}>
-              {/* Email Field */}
-              <div>
-                <label
-                  htmlFor="student-email"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Registered Student Email
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <input
-                    id="student-email"
-                    type="email"
-                    required
-                    placeholder="Enter your student email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15"
-                  />
+            {onboardingToken ? (
+              <form className="space-y-4" onSubmit={handleCompleteOnboarding}>
+                <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100">
+                  <h3 className="text-sm font-bold text-[#0B1F4B]">Complete Your Candidate Profile</h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Your OTP is verified! Add a few quick details to create your candidate account.
+                  </p>
                 </div>
-              </div>
 
-              {/* Password Field */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="student-password"
-                    className="block text-xs font-semibold text-slate-700"
-                  >
-                    Password
+                <div>
+                  <label htmlFor="onboard-fullname" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Full Name <span className="text-rose-500">*</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => { setFpEmail(email); setFpStep("email"); setFpError(""); setFpSuccess(""); }}
-                    className="text-xs font-semibold text-[#014E9C] hover:text-[#F79400] transition cursor-pointer"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Lock className="w-4 h-4" />
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <User className="w-4 h-4" />
+                    </div>
+                    <input
+                      id="onboard-fullname"
+                      type="text"
+                      required
+                      placeholder="Enter your full name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15"
+                    />
                   </div>
-                  <input
-                    id="student-password"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-11 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15"
-                  />
+                </div>
+
+                <div>
+                  <label htmlFor="onboard-location" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    City / Location <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <MapPin className="w-4 h-4" />
+                    </div>
+                    <input
+                      id="onboard-location"
+                      type="text"
+                      required
+                      placeholder="e.g. Sivakasi, Chennai, Bengaluru"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="onboard-degree" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Qualification / Degree (Optional)
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <GraduationCap className="w-4 h-4" />
+                    </div>
+                    <input
+                      id="onboard-degree"
+                      type="text"
+                      placeholder="e.g. B.E. CSE, B.Com, Diploma"
+                      value={degree}
+                      onChange={(e) => setDegree(e.target.value)}
+                      className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15"
+                    />
+                  </div>
+                </div>
+
+                {!contactEmail && (
+                  <div>
+                    <label htmlFor="onboard-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Email Address (Optional)
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <Mail className="w-4 h-4" />
+                      </div>
+                      <input
+                        id="onboard-email"
+                        type="email"
+                        placeholder="you@example.com"
+                        value={contactEmail}
+                        onChange={(e) => setContactEmail(e.target.value)}
+                        className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  className="w-full font-bold bg-[#014E9C] hover:bg-[#013d7a] text-white py-3 rounded-xl shadow-md shadow-[#014E9C]/20 flex items-center justify-center gap-2 group transition-all cursor-pointer"
+                  isLoading={isOnboardingSubmitting}
+                >
+                  <span>Complete Setup &amp; Continue</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                </Button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnboardingToken(null);
+                    setError("");
+                  }}
+                  className="w-full text-xs font-semibold text-slate-500 hover:text-[#014E9C] py-1 transition cursor-pointer"
+                >
+                  ← Back to OTP Login
+                </button>
+              </form>
+            ) : (
+              <>
+                {/* Clean Architectural Underline OTP Switcher */}
+                <div className="border-b border-slate-200 mb-6 flex items-center gap-6" role="tablist">
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    role="tab"
+                    aria-selected={otpTab === "mobile"}
+                    onClick={() => {
+                      setOtpTab("mobile");
+                      setError("");
+                    }}
+                    className={`pb-3 text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-2 border-b-2 -mb-px ${
+                      otpTab === "mobile"
+                        ? "border-[#014E9C] text-[#014E9C]"
+                        : "border-transparent text-slate-500 hover:text-slate-800"
+                    }`}
                   >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>{t("auth.mobileOtpTab")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={otpTab === "email"}
+                    onClick={() => {
+                      setOtpTab("email");
+                      setError("");
+                    }}
+                    className={`pb-3 text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-2 border-b-2 -mb-px ${
+                      otpTab === "email"
+                        ? "border-[#014E9C] text-[#014E9C]"
+                        : "border-transparent text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>{t("auth.emailOtpTab")}</span>
                   </button>
                 </div>
-              </div>
 
-              {/* Remember Me */}
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-[#014E9C] focus:ring-[#014E9C] cursor-pointer"
+                {otpTab === "mobile" ? (
+                  <Msg91OtpLogin
+                    role="STUDENT"
+                    onSuccess={handleOtpSuccess}
+                    onError={setError}
                   />
-                  <span className="text-xs font-medium text-slate-600">
-                    Keep me logged in on this browser
-                  </span>
-                </label>
-              </div>
-
-              {/* Submit Button */}
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                className="w-full mt-2 font-bold bg-[#014E9C] hover:bg-[#013d7a] text-white py-3 rounded-xl shadow-md shadow-[#014E9C]/20 flex items-center justify-center gap-2 group transition-all cursor-pointer"
-                isLoading={isLoading}
-              >
-                <span>Sign In to Student Dashboard</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-              </Button>
-            </form>
+                ) : (
+                  <EmailOtpLogin
+                    role="STUDENT"
+                    onSuccess={handleOtpSuccess}
+                    onError={setError}
+                  />
+                )}
+              </>
             )}
 
             {/* Alternate Role Redirection */}
-            <div className="mt-8 pt-6 border-t border-slate-200/80">
+            <div className="mt-8 pt-6 border-t border-slate-200/80 space-y-4">
               <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>Don&apos;t have a candidate account?</span>
                 <Link
                   href="/student/register"
-                  className="font-bold text-[#F79400] hover:text-[#d47f00] hover:underline transition"
+                  className="font-bold text-[#FF6B00] hover:text-[#e05e00] hover:underline transition"
                 >
-                  Register Free
+                  Register Free →
                 </Link>
               </div>
 
-              <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Building2 className="w-4 h-4 text-slate-500" />
-                  <span className="text-xs text-slate-600 font-medium">Are you an Employer or HR?</span>
-                </div>
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span className="inline-flex items-center gap-1.5 text-slate-500">
+                  <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Are you an Employer or HR?</span>
+                </span>
                 <Link
                   href="/hr/login"
-                  className="text-xs font-bold text-[#014E9C] hover:underline"
+                  className="font-bold text-[#014E9C] hover:underline transition"
                 >
                   Recruiter Login →
                 </Link>
+              </div>
+
+              {/* Subtle inline trust line */}
+              <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-400">
+                <span className="inline-flex items-center gap-1 text-emerald-600">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Verified Recruiters
+                </span>
+                <span>•</span>
+                <span>Instant OTP Login</span>
+                <span>•</span>
+                <span>100% Free Forever</span>
               </div>
             </div>
           </div>
@@ -550,85 +558,20 @@ function StudentLoginContent() {
         </div>
       </div>
 
-      {/* ===== FORGOT PASSWORD MODAL ===== */}
-      {fpStep !== "closed" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-7 relative">
-            <button
-              type="button"
-              onClick={() => setFpStep("closed")}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition cursor-pointer"
-              aria-label="Close"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-
-            {fpSuccess ? (
-              <div className="text-center py-4">
-                <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <CheckCircle2 className="w-7 h-7 text-green-500" />
-                </div>
-                <p className="text-sm text-green-700 font-medium">{fpSuccess}</p>
-              </div>
-            ) : fpStep === "email" ? (
-              <form onSubmit={handleForgotRequest}>
-                <h3 className="text-lg font-bold text-[#0B1F4B] mb-1">Forgot Password</h3>
-                <p className="text-xs text-slate-500 mb-5">Enter your registered email to receive a reset code.</p>
-                {fpError && <p className="text-xs text-red-500 mb-3 bg-red-50 rounded-lg px-3 py-2">{fpError}</p>}
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
-                <div className="relative mb-5">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input type="email" required value={fpEmail} onChange={(e) => setFpEmail(e.target.value)}
-                    placeholder="your@email.com"
-                    className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15 transition-all" />
-                </div>
-                <Button type="submit" disabled={fpLoading} className="w-full">
-                  {fpLoading ? "Sending…" : "Send Reset Code"}
-                </Button>
-              </form>
-            ) : fpStep === "otp" ? (
-              <form onSubmit={handleForgotVerify}>
-                <h3 className="text-lg font-bold text-[#0B1F4B] mb-1">Enter Reset Code</h3>
-                <p className="text-xs text-slate-500 mb-5">A 6-digit code was sent to <span className="font-semibold text-[#014E9C]">{fpEmail}</span>.</p>
-                {fpError && <p className="text-xs text-red-500 mb-3 bg-red-50 rounded-lg px-3 py-2">{fpError}</p>}
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">OTP Code</label>
-                <input type="text" required maxLength={6} value={fpOtp} onChange={(e) => setFpOtp(e.target.value)}
-                  placeholder="123456"
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15 transition-all mb-5 tracking-widest text-center text-lg font-bold" />
-                <Button type="submit" disabled={fpLoading} className="w-full">
-                  {fpLoading ? "Verifying…" : "Verify Code"}
-                </Button>
-                <button type="button" onClick={() => setFpStep("email")} className="mt-3 w-full text-xs text-slate-500 hover:text-[#014E9C] transition cursor-pointer">
-                  ← Back / Resend code
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleForgotReset}>
-                <h3 className="text-lg font-bold text-[#0B1F4B] mb-1">Set New Password</h3>
-                <p className="text-xs text-slate-500 mb-5">Choose a strong password for your account.</p>
-                {fpError && <p className="text-xs text-red-500 mb-3 bg-red-50 rounded-lg px-3 py-2">{fpError}</p>}
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
-                <div className="relative mb-3">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input type="password" required minLength={8} value={fpNewPass} onChange={(e) => setFpNewPass(e.target.value)}
-                    placeholder="At least 8 characters"
-                    className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15 transition-all" />
-                </div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
-                <div className="relative mb-5">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input type="password" required minLength={8} value={fpConfirmPass} onChange={(e) => setFpConfirmPass(e.target.value)}
-                    placeholder="Repeat your new password"
-                    className="block w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#014E9C] focus:outline-none focus:ring-2 focus:ring-[#014E9C]/15 transition-all" />
-                </div>
-                <Button type="submit" disabled={fpLoading} className="w-full">
-                  {fpLoading ? "Resetting…" : "Reset Password"}
-                </Button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+      <UserTermsModal
+        isOpen={Boolean(pendingTermsSession)}
+        role="STUDENT"
+        userId={pendingTermsSession?.data?.user?.id}
+        userName={fullName.trim() || pendingTermsSession?.data?.user?.name}
+        userEmail={contactEmail.trim() || pendingTermsSession?.data?.user?.email}
+        onAccepted={() => {
+          const session = pendingTermsSession;
+          setPendingTermsSession(null);
+          if (session) {
+            completeRedirectForSession(session);
+          }
+        }}
+      />
     </div>
   );
 }

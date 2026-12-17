@@ -181,14 +181,14 @@ export const Footer: React.FC = () => {
               COLUMN 1: BRAND (4 Cols on desktop)
           ────────────────────────────────────────────────── */}
           <div className="lg:col-span-4 space-y-5">
-            {/* Brand Logo - Transparent Background */}
-            <Link href="/" className="inline-block transition-transform duration-200 hover:scale-[1.02]" aria-label="WeGrow Skill Campus Home">
-              <div className="relative w-44 sm:w-52 h-12">
+            {/* Brand Logo - White Background */}
+            <Link href="/" className="inline-flex items-center bg-white px-4 py-2 rounded-xl shadow-sm transition-transform duration-200 hover:scale-[1.02]" aria-label="WeGrow Skill Campus Home">
+              <div className="relative w-40 sm:w-48 h-10 sm:h-11">
                 <Image
                   src="/wegrow-portal-logo.png"
                   alt="WeGrow Skill Campus"
                   fill
-                  className="object-contain object-left drop-shadow-[0_0_1px_rgba(255,255,255,0.85)] drop-shadow-[0_2px_8px_rgba(255,255,255,0.2)]"
+                  className="object-contain"
                   priority
                 />
               </div>
@@ -219,10 +219,10 @@ export const Footer: React.FC = () => {
               </span>
               <div className="flex items-center gap-3">
                 <a
-                  href="https://www.linkedin.com/company/wegrow-skill-campus/posts/"
+                  href="https://www.linkedin.com/company/144092412"
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="WeGrow Skill Campus on LinkedIn"
+                  aria-label="WeGrow Jobz on LinkedIn"
                   className="w-10 h-10 rounded-xl border flex items-center justify-center transition-all duration-200 hover:-translate-y-1 hover:border-[#F79400] hover:text-[#F79400] hover:bg-white/15 hover:shadow-md"
                   style={{
                     color: "#FFFFFF",
@@ -233,10 +233,10 @@ export const Footer: React.FC = () => {
                   <Linkedin className="w-4 h-4" />
                 </a>
                 <a
-                  href="https://www.instagram.com/wegrowskillcampus/"
+                  href="https://www.instagram.com/wegrow.jobz/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="WeGrow Skill Campus on Instagram"
+                  aria-label="WeGrow Jobz on Instagram"
                   className="w-10 h-10 rounded-xl border flex items-center justify-center transition-all duration-200 hover:-translate-y-1 hover:border-[#F79400] hover:text-[#F79400] hover:bg-white/15 hover:shadow-md"
                   style={{
                     color: "#FFFFFF",
@@ -261,10 +261,10 @@ export const Footer: React.FC = () => {
                   <Youtube className="w-4 h-4" />
                 </a>
                 <a
-                  href="https://www.facebook.com/wegrowskillcampus"
+                  href="https://www.facebook.com/wegrowjobs"
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="WeGrow Skill Campus on Facebook"
+                  aria-label="WeGrow Jobz on Facebook"
                   className="w-10 h-10 rounded-xl border flex items-center justify-center transition-all duration-200 hover:-translate-y-1 hover:border-[#F79400] hover:text-[#F79400] hover:bg-white/15 hover:shadow-md"
                   style={{
                     color: "#FFFFFF",
@@ -394,9 +394,9 @@ export const Footer: React.FC = () => {
                   <MapPin className="w-4 h-4" />
                 </div>
                 <div className="leading-snug">
-                  <p>193, 1A, Ayyappan Kovil,</p>
-                  <p>Opposite Naturals Salon &amp; Spa, Downstairs,</p>
-                  <p className="font-semibold text-white mt-0.5">Parasakthi Colony, Sivakasi – 626123</p>
+                  <p>193, 1A, Ayyappan Kovil Opposite,</p>
+                  <p>Naturals Salon Downstairs,</p>
+                  <p className="font-semibold text-white mt-0.5">Sivakasi – 626123</p>
                 </div>
               </div>
 

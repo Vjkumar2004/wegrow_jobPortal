@@ -10,6 +10,7 @@ import {
 } from "@/types/api";
 import { getCompanyLogoUrl } from "@/lib/utils";
 import { mapBackendJobToFrontend } from "./jobs.service";
+import { rankJobsByPreferences } from "@/lib/jobRecommendations";
 import authService from "./auth.service";
 
 /**
@@ -1126,7 +1127,7 @@ export const studentService = {
           : apiClient.get("/students/me").catch(() => null),
         apiClient.get<any>("/students/me/applications").catch(() => null),
         apiClient.get<any>("/students/me/interviews").catch(() => null),
-        apiClient.get<any>("/jobs?limit=6").catch(() => null),
+        apiClient.get<any>("/jobs?limit=50&sortBy=latest").catch(() => null),
         apiClient.get<any>("/students/me/notifications").catch(() => null),
       ]);
 
@@ -1135,6 +1136,9 @@ export const studentService = {
             id: cachedStudentProfile.id,
             fullName: cachedStudentProfile.name,
             phone: cachedStudentProfile.phone,
+            location: cachedStudentProfile.location,
+            degreeName: cachedStudentProfile.degreeName,
+            careerPreferences: cachedStudentProfile.careerPreferences,
             avatarUrl: cachedStudentProfile.avatarUrl || cachedStudentProfile.avatar,
             photoUrl: cachedStudentProfile.photoUrl,
             user: { email: cachedStudentProfile.email },
@@ -1322,48 +1326,33 @@ export const studentService = {
             return { month: label, applications: count };
           });
         })(),
-        recommendedJobs: jobs.map((j: any) => {
-          const compId = j.company?.id || j.companyId;
-          const logo = getCompanyLogoUrl(j.company, compId);
-          return {
-            id: j.id,
-            title: j.title,
-            company: {
-              id: compId || "",
-              name: j.company?.name || "Company",
-              logo: logo || "",
-              location: j.location || "India",
-            },
-            location: j.location || "India",
-            salaryMin: j.salaryMin || 0,
-            salaryMax: j.salaryMax || 0,
-            salaryCurrency: j.salaryCurrency || "INR",
-            experience: (() => {
-              const min = j.minExperience != null ? Number(j.minExperience) : 0;
-              const max = j.maxExperience != null && !isNaN(Number(j.maxExperience)) ? Number(j.maxExperience) : undefined;
-              if (max != null && !isNaN(max) && max >= min) {
-                if (min === 0 && max === 0) return j.employmentType === "INTERNSHIP" ? "Internship" : "Fresher";
-                if (min === 0 && max === 1) return "Fresher (0-1 yr)";
-                if (min === 0) return `0-${max} yrs`;
-                if (min === max) return `${min} yrs`;
-                return `${min}-${max} yrs`;
-              }
-              if (min === 0) {
-                if (j.employmentType === "INTERNSHIP") return "Internship";
-                return "Fresher";
-              }
-              return `${min}+ yrs`;
-            })(),
-            jobType: j.employmentType === "FULL_TIME" ? "Full Time" : "Internship",
-            workMode: j.workMode === "REMOTE" ? "Remote" : j.workMode === "HYBRID" ? "Hybrid" : "On-site",
-            skills: j.skills?.map((s: any) => s.skill?.name || s.name).filter(Boolean) || [],
-            description: j.description || "",
-            responsibilities: typeof j.responsibilities === "string" ? j.responsibilities.split("\n") : [],
-            requirements: typeof j.requirements === "string" ? j.requirements.split("\n") : [],
-            postedDate: new Date(j.createdAt).toLocaleDateString(),
-            status: "Published",
-          };
-        }),
+        recommendedJobs: (() => {
+          const appliedIds = new Set<string>();
+          const withdrawnIds = new Set<string>();
+          apps.forEach((a: any) => {
+            const jId = a.jobId || a.job?.id;
+            if (jId) {
+              if (a.status === "WITHDRAWN") withdrawnIds.add(jId);
+              else appliedIds.add(jId);
+            }
+          });
+          const mappedJobs: Job[] = jobs.map((j: any) => {
+            const mapped = mapBackendJobToFrontend(j);
+            const compId = j.company?.id || j.companyId;
+            return {
+              ...mapped,
+              company: {
+                ...mapped.company,
+                logo: mapped.company.logo || getCompanyLogoUrl(j.company, compId) || "",
+              },
+              hasApplied: Boolean(
+                j.hasApplied || (appliedIds.has(j.id) && !withdrawnIds.has(j.id))
+              ),
+              postedDate: j.createdAt || mapped.postedDate,
+            };
+          });
+          return rankJobsByPreferences(mappedJobs, stu, appliedIds, withdrawnIds).map((r) => r.job);
+        })(),
         recentApplications,
         upcomingInterviews,
         notifications,

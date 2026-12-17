@@ -66,7 +66,7 @@ export default function RecruitmentPackagesSection() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch mb-12">
           {PACKAGES_DATA.map((pkg) => {
             const isRecommended = Boolean(pkg.isPopular);
-            const isEnterprise = pkg.id === "workforce-partner";
+            const isEnterprise = pkg.id === "elite-hire";
 
             return (
               <div

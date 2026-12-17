@@ -2,6 +2,10 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { hrService } from "@/services/hr.service";
+import { CompanyPlanTier } from "@/types";
+import { PlanQuotaBanner } from "@/components/hr/PlanQuotaBanner";
 import {
   Layers,
   Headphones,
@@ -35,9 +39,27 @@ interface RecruitmentPackagesClientProps {
   isHRLayout?: boolean;
 }
 
+const TIER_TO_PACKAGE_ID: Record<CompanyPlanTier, string> = {
+  FREE: "free-access",
+  QUICK_HIRE: "quick-hire",
+  PRO_HIRE: "pro-hire",
+  ELITE_HIRE: "elite-hire",
+};
+
 export const RecruitmentPackagesClient: React.FC<RecruitmentPackagesClientProps> = ({
   isHRLayout = false,
 }) => {
+  const { data: hrCompany } = useQuery({
+    queryKey: ["hr-company"],
+    queryFn: () => hrService.getCompanyProfile(),
+    enabled: isHRLayout,
+    staleTime: 30_000,
+  });
+
+  const currentPackageId = hrCompany?.planSummary?.planTier
+    ? TIER_TO_PACKAGE_ID[hrCompany.planSummary.planTier as CompanyPlanTier]
+    : null;
+
   const [packages, setPackages] = useState<RecruitmentPackage[]>(PACKAGES_DATA);
   const [selectedPackage, setSelectedPackage] = useState<RecruitmentPackage | null>(null);
   const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
@@ -173,7 +195,7 @@ export const RecruitmentPackagesClient: React.FC<RecruitmentPackagesClientProps>
     }
 
     setSelectedPackage(pkg);
-    if (pkg.id === "workforce-partner") {
+    if (pkg.id === "elite-hire") {
       setIsSalesModalOpen(true);
     } else {
       setIsEnquiryModalOpen(true);
@@ -210,6 +232,9 @@ export const RecruitmentPackagesClient: React.FC<RecruitmentPackagesClientProps>
               <span className="text-xs sm:text-sm font-semibold">{toastMessage}</span>
             </div>
           )}
+
+          {/* Active HR Plan & Live Quota Summary */}
+          {isHRLayout && <PlanQuotaBanner className="mb-8" />}
 
           {/* Existing Active Package Notice (if any) */}
           {recentSubmission && (
@@ -322,6 +347,7 @@ export const RecruitmentPackagesClient: React.FC<RecruitmentPackagesClientProps>
                   key={pkg.id}
                   pkg={pkg}
                   onSelect={handleSelectPackage}
+                  isCurrentPlan={Boolean(isHRLayout && currentPackageId === pkg.id)}
                 />
               ))}
             </div>
@@ -455,7 +481,7 @@ export const RecruitmentPackagesClient: React.FC<RecruitmentPackagesClientProps>
         isOpen={isSupportModalOpen}
         onClose={() => setIsSupportModalOpen(false)}
         onSelectSales={() => {
-          setSelectedPackage(packages.find((p) => p.id === "workforce-partner") || null);
+          setSelectedPackage(packages.find((p) => p.id === "elite-hire") || null);
           setIsSalesModalOpen(true);
         }}
       />

@@ -5,7 +5,8 @@ import { useRouter, usePathname } from "next/navigation";
 import { authService } from "@/services/auth.service";
 import { BackendUserRole } from "@/types/api";
 import { PageLoader } from "./PageLoader";
-import { getStoredAccessToken, ACCESS_TOKEN_KEY } from "@/lib/api/client";
+import { UserTermsModal } from "./UserTermsModal";
+import { getStoredAccessToken, clearAuthTokens, ACCESS_TOKEN_KEY } from "@/lib/api/client";
 import axios from "axios";
 
 export interface AuthGuardProps {
@@ -24,6 +25,13 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
   const router = useRouter();
   const pathname = usePathname();
   const [authState, setAuthState] = useState<AuthState>("INITIALIZING");
+  const [pendingTermsUser, setPendingTermsUser] = useState<{
+    id: string;
+    role: "STUDENT" | "HR";
+    name?: string;
+    email?: string;
+    companyName?: string;
+  } | null>(null);
   const isCheckingRef = useRef(false);
 
   const resolveLoginRoute = useCallback(
@@ -85,6 +93,21 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
       }
 
       setAuthState("AUTHENTICATED");
+      if (
+        typeof window !== "undefined" &&
+        (user.role === "STUDENT" || user.role === "HR") &&
+        localStorage.getItem(`wegrow_pending_terms_${user.id}`) === "1"
+      ) {
+        setPendingTermsUser({
+          id: user.id,
+          role: user.role,
+          name: user.name || user.fullName,
+          email: user.email,
+          companyName: (user as any)?.hrProfile?.company?.name,
+        });
+      } else {
+        setPendingTermsUser(null);
+      }
     } catch (err: unknown) {
       console.warn("[AuthGuard] Auth verification error:", err);
 
@@ -92,7 +115,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
 
       // ONLY log out if the server explicitly confirmed an authentication or suspension rejection (401 / 403)
       if (status === 401 || status === 403) {
-        authService.logout();
+        clearAuthTokens();
         setAuthState("UNAUTHENTICATED");
         router.replace(resolveLoginRoute(localUser?.role));
       } else {
@@ -151,6 +174,20 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
 
   if (authState === "UNAUTHENTICATED") {
     return null;
+  }
+
+  if (pendingTermsUser) {
+    return (
+      <UserTermsModal
+        isOpen={true}
+        role={pendingTermsUser.role}
+        userId={pendingTermsUser.id}
+        userName={pendingTermsUser.name}
+        userEmail={pendingTermsUser.email}
+        companyName={pendingTermsUser.companyName}
+        onAccepted={() => setPendingTermsUser(null)}
+      />
+    );
   }
 
   return <>{children}</>;

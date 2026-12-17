@@ -25,6 +25,7 @@ import {
   ChevronRight
 } from "lucide-react";
 import { Button } from "@/components/common/Button";
+import { UserTermsModal } from "@/components/common/UserTermsModal";
 import { authService } from "@/services/auth.service";
 import { adminService } from "@/services/admin.service";
 
@@ -60,6 +61,8 @@ export default function HRRegisterPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [isLoading, setIsLoading] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [registeredUserId, setRegisteredUserId] = useState<string | undefined>(undefined);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -124,7 +127,7 @@ export default function HRRegisterPage() {
           : "SIZE_11_50";
 
       // 1. Register corporate HR user account with backend including logo & company profile
-      await authService.register({
+      const regRes = await authService.register({
         name: name.trim(),
         email: email.trim(),
         companyName: companyName.trim(),
@@ -166,8 +169,14 @@ export default function HRRegisterPage() {
         console.warn("Could not save onboarding data to sessionStorage:", storageErr);
       }
 
-      // Navigate to email verification for HR
-      router.push(`/verify-email?email=${encodeURIComponent(email)}&role=HR`);
+      const createdId = (regRes as { data?: { user?: { id?: string } } })?.data?.user?.id;
+      setRegisteredUserId(createdId);
+      if (createdId && typeof window !== "undefined") {
+        localStorage.setItem(`wegrow_pending_terms_${createdId}`, "1");
+      }
+
+      // Show mandatory Employer Terms & Conditions before proceeding to verification
+      setShowTermsModal(true);
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || "Registration failed. Please check your credentials.";
       setErrorMessage(msg);
@@ -774,6 +783,19 @@ export default function HRRegisterPage() {
           </div>
         )}
       </div>
+
+      <UserTermsModal
+        isOpen={showTermsModal}
+        role="HR"
+        userId={registeredUserId}
+        userName={name}
+        userEmail={email}
+        companyName={companyName}
+        onAccepted={() => {
+          setShowTermsModal(false);
+          router.push(`/verify-email?email=${encodeURIComponent(email)}&role=HR`);
+        }}
+      />
     </div>
   );
 }

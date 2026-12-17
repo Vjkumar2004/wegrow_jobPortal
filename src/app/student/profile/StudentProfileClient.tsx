@@ -7,6 +7,7 @@ import { studentService } from "@/services/student.service";
 import { getErrorMessage, API_BASE_URL } from "@/lib/api/client";
 import { getNameInitials, downloadFileDirectly } from "@/lib/utils";
 import { PageLoader } from "@/components/common/PageLoader";
+import { AiAutofillAppOnlyTrigger } from "@/components/student/AiAutofillAppOnlyTrigger";
 import {
   MapPin,
   GraduationCap,
@@ -1063,16 +1064,19 @@ export default function StudentProfileClient({ initialProfile = DEFAULT_EMPTY_PR
 
           {/* Right: Profile Strength Mini Card */}
           <div className="w-full lg:w-auto shrink-0 bg-[#FBFDFF] rounded-xl sm:rounded-[14px] p-3 sm:p-4 lg:p-5 border border-[#EEF1F7] shadow-2xs">
-            <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
+            <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
               <span className="text-[12px] sm:text-[13px] font-[600] text-[#1E5BE0]">Profile Strength</span>
-              <button
-                type="button"
-                onClick={handleOpenEditProfileModal}
-                className="inline-flex items-center gap-1 border-[1.5px] border-[#1E5BE0] text-[#1E5BE0] hover:bg-[#1E5BE0] hover:text-white px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-[6px] sm:rounded-[8px] text-[11px] sm:text-[12px] font-[600] transition cursor-pointer"
-              >
-                <Pencil className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                <span>Edit Profile</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <AiAutofillAppOnlyTrigger variant="compact" />
+                <button
+                  type="button"
+                  onClick={handleOpenEditProfileModal}
+                  className="inline-flex items-center gap-1 border-[1.5px] border-[#1E5BE0] text-[#1E5BE0] hover:bg-[#1E5BE0] hover:text-white px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-[6px] sm:rounded-[8px] text-[11px] sm:text-[12px] font-[600] transition cursor-pointer"
+                >
+                  <Pencil className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                  <span>Edit Profile</span>
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center sm:flex-row gap-3 sm:gap-4 lg:gap-5">
@@ -1709,14 +1713,17 @@ export default function StudentProfileClient({ initialProfile = DEFAULT_EMPTY_PR
                 </div>
                 <h2 className="text-[18px] font-[700] text-[#0B1F4B]">Resume</h2>
               </div>
-              <button
-                type="button"
-                onClick={() => resumeFileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 border-[1.5px] border-[#1E5BE0] text-[#1E5BE0] hover:bg-[#1E5BE0] hover:text-white px-3 py-1 rounded-[8px] text-[12px] font-[600] transition cursor-pointer"
-              >
-                <Pencil className="w-3 h-3" />
-                <span>Upload</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <AiAutofillAppOnlyTrigger variant="compact" />
+                <button
+                  type="button"
+                  onClick={() => resumeFileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 border-[1.5px] border-[#1E5BE0] text-[#1E5BE0] hover:bg-[#1E5BE0] hover:text-white px-3 py-1 rounded-[8px] text-[12px] font-[600] transition cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>Upload</span>
+                </button>
+              </div>
             </div>
             <div className="h-[1px] bg-[#EEF1F7]" />
 

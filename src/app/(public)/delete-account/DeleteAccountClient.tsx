@@ -344,7 +344,7 @@ export default function DeleteAccountClient() {
               <div className="flex items-start gap-2 text-slate-700 pt-1 border-t border-slate-200/60">
                 <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>
-                  Corporate Office: WeGrow Skill Campus Private Limited, 193, 1A, Ayyappan Kovil, Opposite Naturals Salon &amp; Spa, Downstairs, Parasakthi Colony, Sivakasi – 626123, Tamil Nadu, India.
+                  Corporate Office: WeGrow Skill Campus Private Limited, 193, 1A, Ayyappan Kovil Opposite, Naturals Salon Downstairs, Sivakasi – 626123, Tamil Nadu, India.
                 </span>
               </div>
             </div>

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { studentService } from "@/services/student.service";
 import { downloadFileDirectly } from "@/lib/utils";
+import { AiAutofillAppOnlyTrigger } from "@/components/student/AiAutofillAppOnlyTrigger";
 
 interface ResumeItem {
   id?: string;
@@ -163,6 +164,9 @@ export default function StudentResumePage() {
           Keep your CV up to date. Corporate recruiters download this verified Cloudflare R2 document when evaluating your applications.
         </p>
       </div>
+
+      {/* AI Resume Autofill (App Exclusive) */}
+      <AiAutofillAppOnlyTrigger variant="banner" />
 
       {/* Main Resume Card */}
       <div className="bg-white rounded-[14px] border border-[#EEF1F7] p-6 sm:p-8 shadow-[0_4px_14px_rgba(11,31,75,0.05)] space-y-6">

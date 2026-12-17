@@ -1,7 +1,7 @@
 import axios, { AxiosInstance, AxiosResponse, AxiosError, InternalAxiosRequestConfig } from "axios";
 
 // Constants for Live and Local backends
-export const LIVE_API_URL = "https://wegrow-jobportal-backend.onrender.com/api/v1";
+export const LIVE_API_URL = "https://api.wegrowjobz.com/api/v1";
 export const LOCAL_API_URL = "http://localhost:5000/api/v1";
 
 // Primary API URL configuration with smart environment auto-detection
@@ -19,6 +19,19 @@ export const API_BASE_URL =
     ? ENV_API_URL
     : LIVE_API_URL;
 
+const FALLBACK_LIVE_SESSION_KEY = "wegrow_api_fallback_live";
+
+function getInitialBaseUrl(): string {
+  if (
+    typeof window !== "undefined" &&
+    API_BASE_URL.includes("localhost:5000") &&
+    sessionStorage.getItem(FALLBACK_LIVE_SESSION_KEY) === "1"
+  ) {
+    return LIVE_API_URL;
+  }
+  return API_BASE_URL;
+}
+
 // Storage keys
 export const ACCESS_TOKEN_KEY = "auth_token";
 export const REFRESH_TOKEN_KEY = "auth_refresh_token";
@@ -35,7 +48,7 @@ export interface ApiErrorResponse {
 }
 
 export const apiClient: AxiosInstance = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: getInitialBaseUrl(),
   headers: {
     "Content-Type": "application/json",
   },
@@ -122,6 +135,9 @@ apiClient.interceptors.response.use(
       (originalRequest as any)._fallbackRetried = true;
       originalRequest.baseURL = LIVE_API_URL;
       apiClient.defaults.baseURL = LIVE_API_URL;
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(FALLBACK_LIVE_SESSION_KEY, "1");
+      }
       return apiClient(originalRequest);
     }
 
@@ -196,11 +212,12 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
+        const refreshBaseUrl = apiClient.defaults.baseURL || API_BASE_URL;
         const response = await axios.post<{
           success: boolean;
           message: string;
           data: { tokens: { accessToken: string; refreshToken: string } };
-        }>(`${API_BASE_URL}/auth/refresh`, { refreshToken });
+        }>(`${refreshBaseUrl}/auth/refresh`, { refreshToken });
 
         // If user logged out while refresh was in flight, discard token
         if (isLoggedOut) {
@@ -261,6 +278,7 @@ export function clearAuthTokens() {
     sessionStorage.removeItem(ACCESS_TOKEN_KEY);
     sessionStorage.removeItem(REFRESH_TOKEN_KEY);
     sessionStorage.removeItem(AUTH_USER_KEY);
+    sessionStorage.removeItem(FALLBACK_LIVE_SESSION_KEY);
     // Clear cookies
     document.cookie = `${ACCESS_TOKEN_KEY}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax`;
     document.cookie = `token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax`;

@@ -7,6 +7,25 @@ export type SalaryPeriod = 'HOURLY' | 'MONTHLY' | 'ANNUAL';
 export type ApplicationStatus = 'Applied' | 'Under Review' | 'Shortlisted' | 'Interview' | 'Selected' | 'Rejected';
 export type InterviewType = 'Technical' | 'HR Discussion' | 'Managerial' | 'Screening';
 export type CompanyApprovalStatus = 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
+export type CompanyPlanTier = 'FREE' | 'QUICK_HIRE' | 'PRO_HIRE' | 'ELITE_HIRE';
+
+export interface CompanyPlanSummary {
+  planTier: CompanyPlanTier;
+  planLabel: string;
+  maxJobPosts: number;
+  jobsUsed: number;
+  jobsRemaining: number;
+  maxCandidateCredits: number;
+  creditsUsed: number;
+  creditsRemaining: number;
+  validityDays: number;
+  planStartsAt?: string | null;
+  planExpiresAt?: string | null;
+  isFeaturedPlan: boolean;
+  isSelfService: boolean;
+  isExpired: boolean;
+  isCreditsExhausted: boolean;
+}
 
 export interface User {
   id: string;
@@ -64,6 +83,9 @@ export interface Job {
   applicantsCount?: number;
   hasApplied?: boolean;
   applicationId?: string;
+  isFeatured?: boolean;
+  planTierSnapshot?: CompanyPlanTier | null;
+  planExpiresAt?: string | null;
   isExternal?: boolean;
   externalApplyUrl?: string;
 }
@@ -194,7 +216,19 @@ export interface Company {
   description: string;
   website: string;
   industry: string;
+  companyType?: string;
   location: string;
+  registeredAddress?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  gstNumber?: string;
+  panNumber?: string;
+  registrationNumber?: string;
+  kycDocumentType?: string;
+  kycDocumentName?: string;
+  kycSubmittedAt?: string;
+  hasKycDocument?: boolean;
   size: string;
   about: string;
   status: CompanyApprovalStatus;
@@ -204,9 +238,14 @@ export interface Company {
   culture?: string;
   hrEmail?: string;
   hrPhone?: string;
+  hrDesignation?: string;
+  hrWhatsapp?: string;
+  hrAlternatePhone?: string;
   recruiterName?: string;
   recruiterAvatar?: string;
   rejectionReason?: string;
+  planTier?: CompanyPlanTier;
+  planSummary?: CompanyPlanSummary;
 }
 
 export interface StudentDashboardStats {

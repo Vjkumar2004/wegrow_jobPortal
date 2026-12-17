@@ -144,6 +144,19 @@ export function getCompanyLogoUrl(
 }
 
 /**
+ * Normalizes a company display name for deduplication across singular/plural or legal suffix variations.
+ */
+export function normalizeCompanyNameKey(name?: string | null): string {
+  if (!name) return "";
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/\b(private|limited|pvt|ltd|llp|inc)\b/g, "")
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/s$/, "");
+}
+
+/**
  * Extracts first and last name initials (e.g., "Vijayakumar M" -> "VM", "John Doe" -> "JD").
  * If single name (e.g. "Alex"), takes first 2 characters. Fallbacks to "ST".
  */

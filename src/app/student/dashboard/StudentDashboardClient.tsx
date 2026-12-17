@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { AiAutofillAppOnlyTrigger } from "@/components/student/AiAutofillAppOnlyTrigger";
 import {
   LayoutDashboard,
   Briefcase,
@@ -30,12 +31,16 @@ import {
   MoreVertical,
   Check,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Building2,
   Share2,
   Eye,
 } from "lucide-react";
 import { ShareJobModal } from "@/components/common/ShareJobModal";
+import { DailyJobDiscoveryModal } from "@/components/student/DailyJobDiscoveryModal";
+import { useLanguage } from "@/context/LanguageContext";
+import { formatApplyByDeadline } from "@/lib/i18n";
 import {
   PieChart,
   Pie,
@@ -82,6 +87,7 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
   const queryClient = useQueryClient();
   const pathname = usePathname();
   const router = useRouter();
+  const { t, language } = useLanguage();
 
   const { data: dashboardData, isLoading: isLoadingData } = useQuery({
     queryKey: ["student-dashboard"],
@@ -127,7 +133,10 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
 
   const donutData = dashboardData?.applicationStatus || [];
   const trendData = dashboardData?.applicationTrends || [];
-  const recommendedJobsList = dashboardData?.recommendedJobs || [];
+  const recommendedJobsList = React.useMemo(
+    () => dashboardData?.recommendedJobs || [],
+    [dashboardData?.recommendedJobs]
+  );
   const recentApplicationsList = dashboardData?.recentApplications || [];
   const upcomingInterviewsList = dashboardData?.upcomingInterviews || [];
   const notificationsList = (dashboardData?.notifications || []).slice(0, 5);
@@ -141,6 +150,54 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
   const [avatarError, setAvatarError] = useState(false);
   const [trendRange, setTrendRange] = useState("Last 6 Months");
   const [savedJobs, setSavedJobs] = useState<{ [id: string]: boolean }>({});
+  const [isDailyDiscoveryVisible, setIsDailyDiscoveryVisible] = useState(false);
+  const [dailyDiscoveryChecked, setDailyDiscoveryChecked] = useState(false);
+  const [recSlideIndex, setRecSlideIndex] = useState(0);
+  const recScrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  // Top 5 daily recommended jobs (personalized ranking, excluding already applied)
+  const dailyTopJobs = React.useMemo(() => {
+    const unapplied = recommendedJobsList.filter((j) => !j.hasApplied);
+    return (unapplied.length > 0 ? unapplied : recommendedJobsList).slice(0, 5);
+  }, [recommendedJobsList]);
+
+  const scrollToRecSlide = (targetIdx: number) => {
+    const clamped = Math.max(0, Math.min(Math.max(0, dailyTopJobs.length - 1), targetIdx));
+    setRecSlideIndex(clamped);
+    const container = recScrollRef.current;
+    if (!container) return;
+    const targetCard = container.children[clamped] as HTMLElement | undefined;
+    if (targetCard) {
+      container.scrollTo({ left: targetCard.offsetLeft, behavior: "smooth" });
+    }
+  };
+
+  // Daily 1-time popup check: mirrors mobile app DailyJobDiscoveryModal behavior
+  useEffect(() => {
+    if (dailyDiscoveryChecked || isLoadingData || !dashboardData || dailyTopJobs.length === 0) {
+      return;
+    }
+    if (!student.id || student.id === "stu-1") {
+      return;
+    }
+    try {
+      const todayStr = new Date().toISOString().split("T")[0];
+      const storageKey = `DAILY_JOB_DISCOVERY_SHOWN_${student.id}`;
+      const lastShown = typeof window !== "undefined" ? localStorage.getItem(storageKey) : null;
+      setDailyDiscoveryChecked(true);
+      if (lastShown !== todayStr) {
+        const timer = setTimeout(() => {
+          setIsDailyDiscoveryVisible(true);
+          try {
+            localStorage.setItem(storageKey, todayStr);
+          } catch {}
+        }, 800);
+        return () => clearTimeout(timer);
+      }
+    } catch {
+      setDailyDiscoveryChecked(true);
+    }
+  }, [dailyDiscoveryChecked, isLoadingData, dashboardData, dailyTopJobs.length, student.id]);
 
   useEffect(() => {
     const handleAvatarUpdate = (e: Event) => {
@@ -198,6 +255,10 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
   }, []);
 
   const [shareJobTarget, setShareJobTarget] = useState<any | null>(null);
+  const savedJobIdsSet = React.useMemo(
+    () => new Set(Object.keys(savedJobs).filter((id) => savedJobs[id])),
+    [savedJobs]
+  );
 
   const toggleSave = async (id: string) => {
     const isCurrentlySaved = !!savedJobs[id];
@@ -268,7 +329,7 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
                 </Link>
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[17px] sm:text-[22px] lg:text-[26px] font-bold text-[#0B1F4B] tracking-tight flex items-center gap-1.5 flex-wrap leading-snug">
-                    {(() => { const h = new Date().getHours(); return h < 12 ? "Good Morning" : h < 17 ? "Good Afternoon" : "Good Evening"; })()}, {student.name.split(" ")[0]}! 👋
+                    {(() => { const h = new Date().getHours(); return h < 12 ? t("dashboard.goodMorning") : h < 17 ? t("dashboard.goodAfternoon") : t("dashboard.goodEvening"); })()}, {student.name.split(" ")[0]}! 👋
                   </h1>
                   <p className="text-[11px] sm:text-[14px] text-[#6B7694] mt-0.5 line-clamp-1">
                     {student.course} • {student.college}
@@ -297,7 +358,7 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
                   <Briefcase className="w-4.5 h-4.5 sm:w-5 sm:h-5" strokeWidth={2} />
                 </div>
                 <span className="text-[10px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight">
-                  Browse Jobs
+                  {t("dashboard.browseJobs")}
                 </span>
               </Link>
               <Link
@@ -308,7 +369,7 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
                   <FileCheck className="w-4.5 h-4.5 sm:w-5 sm:h-5" strokeWidth={2} />
                 </div>
                 <span className="text-[10px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight">
-                  Applications
+                  {t("tabs.applications")}
                 </span>
               </Link>
               <Link
@@ -319,7 +380,7 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
                   <Calendar className="w-4.5 h-4.5 sm:w-5 sm:h-5" strokeWidth={2} />
                 </div>
                 <span className="text-[10px] sm:text-[12px] font-bold text-[#0B1F4B] leading-tight">
-                  Interviews
+                  {t("tabs.interviews")}
                 </span>
               </Link>
               <Link
@@ -334,6 +395,37 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
                 </span>
               </Link>
             </div>
+
+            {/* 1.75 DAILY TOP 5 JOB PICKS BANNER (Matches Mobile App) */}
+            {dailyTopJobs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setIsDailyDiscoveryVisible(true)}
+                className="w-full rounded-2xl p-3.5 sm:p-4 bg-[#FFFBEB] hover:bg-[#FEF3C7]/70 border border-amber-200 shadow-2xs transition-all flex items-center justify-between gap-3 text-left group cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-5 h-5 text-amber-600" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm sm:text-[15px] font-extrabold text-amber-900">
+                        {t("dashboard.dailyTopTitle")}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[11px] font-extrabold">
+                        {t("web.dailySlidesBadge", { count: dailyTopJobs.length })}
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-700 font-medium mt-0.5 truncate">
+                      {t("web.dailySlidesSwipeSub")}
+                    </p>
+                  </div>
+                </div>
+                <div className="w-8 h-8 rounded-full bg-amber-100 group-hover:bg-amber-200 flex items-center justify-center shrink-0 transition-colors">
+                  <ChevronRight className="w-4.5 h-4.5 text-amber-700 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </button>
+            )}
 
             {/* 2. Five Stat Cards in a row (Mobile optimized grid with Recruiter Views) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3.5">
@@ -581,171 +673,266 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
               </div>
             </div>
 
-            {/* 4. "Recommended Jobs for You" Card */}
-            <div className="bg-white rounded-[14px] p-6 border border-[#EEF1F7] shadow-[0_4px_14px_rgba(11,31,75,0.05)]">
-              <div className="flex items-center justify-between mb-5">
+            {/* 4. "Recommended Jobs for You" Card — Daily 5 Slides */}
+            <div className="bg-white rounded-[14px] p-4 sm:p-6 border border-[#EEF1F7] shadow-[0_4px_14px_rgba(11,31,75,0.05)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div>
-                  <h3 className="text-[16px] font-bold text-[#0B1F4B]">Recommended Jobs for You</h3>
-                  <p className="text-[12px] text-[#6B7694] mt-0.5">Based on your profile, skills and interests</p>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-[16px] font-bold text-[#0B1F4B]">{t("dashboard.recommendedTitle")}</h3>
+                    {dailyTopJobs.length > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-bold">
+                        {t("web.dailySlidesBadge", { count: dailyTopJobs.length })}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[12px] text-[#6B7694] mt-0.5">{t("web.recommendedSubtitle")}</p>
                 </div>
-                <Link
-                  href="/student/jobs"
-                  className="text-[13px] font-semibold text-[#1E5BE0] hover:underline flex items-center gap-1"
-                >
-                  View All Jobs →
-                </Link>
+                <div className="flex items-center gap-2.5">
+                  {dailyTopJobs.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsDailyDiscoveryVisible(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[12px] font-bold transition cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                      {t("web.cardStackBtn")}
+                    </button>
+                  )}
+                  {dailyTopJobs.length > 1 && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => scrollToRecSlide(recSlideIndex - 1)}
+                        disabled={recSlideIndex === 0}
+                        aria-label="Previous slide"
+                        className="w-7 h-7 rounded-lg border border-[#EEF1F7] bg-[#F7F9FD] hover:bg-[#E8F0FF] disabled:opacity-40 flex items-center justify-center text-[#0B1F4B] transition cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollToRecSlide(recSlideIndex + 1)}
+                        disabled={recSlideIndex >= dailyTopJobs.length - 1}
+                        aria-label="Next slide"
+                        className="w-7 h-7 rounded-lg border border-[#EEF1F7] bg-[#F7F9FD] hover:bg-[#E8F0FF] disabled:opacity-40 flex items-center justify-center text-[#0B1F4B] transition cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                  <Link
+                    href="/student/jobs"
+                    className="text-[13px] font-semibold text-[#1E5BE0] hover:underline flex items-center gap-1"
+                  >
+                    {t("common.viewAll")} →
+                  </Link>
+                </div>
               </div>
 
-              {/* 3 Job Cards in a row */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-x-auto pb-1">
-                {recommendedJobsList.length === 0 ? (
-                  <div className="col-span-full py-10 text-center text-[#6B7694] bg-[#F7F9FD] rounded-xl border border-[#EEF1F7]">
-                    <Briefcase className="w-8 h-8 text-[#1E5BE0] mx-auto mb-2 opacity-60" />
-                    <p className="font-semibold text-[#0B1F4B]">No recommended jobs available right now</p>
-                    <p className="text-xs text-[#6B7694] mt-0.5">Explore our jobs board to discover new campus opportunities.</p>
-                  </div>
-                ) : (
-                  recommendedJobsList.slice(0, 3).map((job) => (
-                    <div
-                      key={job.id}
-                      className="rounded-[14px] border border-[#EEF1F7] p-5 hover:border-[#1E5BE0]/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between bg-white"
-                    >
-                      <div>
-                        {/* Top company logo + job title + bookmark icon */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 border border-[#EEF1F7] shadow-2xs overflow-hidden font-bold text-xs text-[#1E5BE0]">
-                              {getCompanyLogoUrl(job.company, job.company?.id) ? (
-                                <img
-                                  src={getCompanyLogoUrl(job.company, job.company?.id)}
-                                  alt={job.company?.name || "Company"}
-                                  className="w-full h-full object-contain p-0.5"
-                                  onError={(e) => {
-                                    const target = e.currentTarget as HTMLImageElement;
-                                    const proxyUrl = job.company?.id ? getCompanyLogoProxyUrl(job.company.id) : "";
-                                    if (proxyUrl && target.src !== proxyUrl) {
-                                      target.src = proxyUrl;
-                                      return;
-                                    }
-                                    target.style.display = "none";
-                                    const parent = target.parentElement;
-                                    if (parent && !parent.querySelector(".logo-fb")) {
-                                      const fb = document.createElement("span");
-                                      fb.textContent = (job.company?.name || "Co").slice(0, 2).toUpperCase();
-                                      fb.className = "font-bold text-xs text-[#1E5BE0] logo-fb";
-                                      parent.appendChild(fb);
-                                    }
-                                  }}
-                                />
-                              ) : (
-                                <Building2 className="w-5 h-5 text-[#1E5BE0]" />
+              {/* 5 Daily Recommended Job Slides */}
+              {dailyTopJobs.length === 0 ? (
+                <div className="py-10 text-center text-[#6B7694] bg-[#F7F9FD] rounded-xl border border-[#EEF1F7]">
+                  <Briefcase className="w-8 h-8 text-[#1E5BE0] mx-auto mb-2 opacity-60" />
+                  <p className="font-semibold text-[#0B1F4B]">{t("web.noRecommendedTitle")}</p>
+                  <p className="text-xs text-[#6B7694] mt-0.5">{t("web.noRecommendedSub")}</p>
+                </div>
+              ) : (
+                <>
+                  <div
+                    ref={recScrollRef}
+                    onScroll={() => {
+                      const container = recScrollRef.current;
+                      if (!container) return;
+                      const cards = Array.from(container.children) as HTMLElement[];
+                      let closestIdx = 0;
+                      let minDiff = Infinity;
+                      cards.forEach((card, i) => {
+                        const diff = Math.abs(card.offsetLeft - container.scrollLeft);
+                        if (diff < minDiff) {
+                          minDiff = diff;
+                          closestIdx = i;
+                        }
+                      });
+                      if (closestIdx !== recSlideIndex) setRecSlideIndex(closestIdx);
+                    }}
+                    className="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                      {dailyTopJobs.map((job, idx) => (
+                        <div
+                          key={job.id}
+                          className="w-[88%] sm:w-[48%] lg:w-[calc(33.333%-11px)] snap-start shrink-0 rounded-[14px] border border-[#EEF1F7] p-5 hover:border-[#1E5BE0]/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between bg-white relative"
+                        >
+                          <div>
+                            <div className="flex items-center justify-between mb-3">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F9FD] border border-[#EEF1F7] text-[10px] font-bold text-[#6B7694]">
+                                Slide {idx + 1} / {dailyTopJobs.length}
+                              </span>
+                              {job.isFeatured && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 text-[10px] font-bold">
+                                  Hot Pick
+                                </span>
                               )}
                             </div>
-                            <div>
-                              <h4 className="font-semibold text-[14px] text-[#0B1F4B] leading-snug">
-                                {job.title}
-                              </h4>
-                              <p className="text-[12px] text-[#6B7694]">{job.company?.name || "Company"}</p>
+
+                            {/* Top company logo + job title + bookmark icon */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-11 h-11 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 border border-[#EEF1F7] shadow-2xs overflow-hidden font-bold text-xs text-[#1E5BE0]">
+                                  {getCompanyLogoUrl(job.company, job.company?.id) ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={getCompanyLogoUrl(job.company, job.company?.id)}
+                                      alt={job.subCompanyName || job.company?.name || "Company"}
+                                      className="w-full h-full object-contain p-0.5"
+                                      onError={(e) => {
+                                        const target = e.currentTarget as HTMLImageElement;
+                                        const proxyUrl = job.company?.id ? getCompanyLogoProxyUrl(job.company.id) : "";
+                                        if (proxyUrl && target.src !== proxyUrl) {
+                                          target.src = proxyUrl;
+                                          return;
+                                        }
+                                        target.style.display = "none";
+                                        const parent = target.parentElement;
+                                        if (parent && !parent.querySelector(".logo-fb")) {
+                                          const fb = document.createElement("span");
+                                          fb.textContent = (job.subCompanyName || job.company?.name || "Co").slice(0, 2).toUpperCase();
+                                          fb.className = "font-bold text-xs text-[#1E5BE0] logo-fb";
+                                          parent.appendChild(fb);
+                                        }
+                                      }}
+                                    />
+                                  ) : (
+                                    <Building2 className="w-5 h-5 text-[#1E5BE0]" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <h4 className="font-semibold text-[14px] text-[#0B1F4B] leading-snug line-clamp-1">
+                                    {job.title}
+                                  </h4>
+                                  <p className="text-[12px] text-[#6B7694] truncate">
+                                    {job.subCompanyName?.trim() || job.company?.name || "Company"}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setShareJobTarget(job)}
+                                  className="p-1.5 text-[#6B7694] hover:text-[#1E5BE0] hover:bg-slate-50 rounded-lg transition cursor-pointer"
+                                  title="Share job"
+                                >
+                                  <Share2 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSave(job.id)}
+                                  className="p-1.5 text-[#6B7694] hover:text-[#1E5BE0] hover:bg-slate-50 rounded-lg transition cursor-pointer"
+                                  title="Bookmark job"
+                                >
+                                  <Bookmark
+                                    className={`w-4 h-4 ${
+                                      savedJobs[job.id] ? "fill-[#1E5BE0] text-[#1E5BE0]" : ""
+                                    }`}
+                                  />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Two Meta Rows with Icons */}
+                            <div className="mt-4 space-y-1.5 text-[12px] text-[#6B7694]">
+                              <div className="flex items-center gap-4">
+                                <span className="flex items-center gap-1.5 truncate">
+                                  <MapPin className="w-3.5 h-3.5 text-[#6B7694] shrink-0" /> {job.location}
+                                </span>
+                                <span className="flex items-center gap-1.5 shrink-0">
+                                  <Briefcase className="w-3.5 h-3.5 text-[#6B7694]" /> {job.jobType}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <span className="flex items-center gap-1.5 shrink-0">
+                                  <Clock className="w-3.5 h-3.5 text-[#6B7694]" /> {job.experience}
+                                </span>
+                                <span className="flex items-center gap-1.5 font-semibold text-[#0B1F4B] truncate">
+                                  <IndianRupee className="w-3.5 h-3.5 text-[#22B573] shrink-0" />{" "}
+                                  {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹", job.salaryPeriod)}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Skill Chips */}
+                            <div className="mt-4 flex flex-wrap gap-1.5">
+                              {job.skills?.slice(0, 3).map((skill) => (
+                                <span
+                                  key={skill}
+                                  className="bg-[#E8F0FF] text-[#1E5BE0] text-[11px] font-medium px-2.5 py-1 rounded-[6px]"
+                                >
+                                  {skill}
+                                </span>
+                              ))}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => setShareJobTarget(job)}
-                              className="p-1.5 text-[#6B7694] hover:text-[#1E5BE0] hover:bg-slate-50 rounded-lg transition cursor-pointer"
-                              title="Share job"
-                            >
-                              <Share2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleSave(job.id)}
-                              className="p-1.5 text-[#6B7694] hover:text-[#1E5BE0] hover:bg-slate-50 rounded-lg transition cursor-pointer"
-                              title="Bookmark job"
-                            >
-                              <Bookmark
-                                className={`w-4 h-4 ${
-                                  savedJobs[job.id] ? "fill-[#1E5BE0] text-[#1E5BE0]" : ""
-                                }`}
-                              />
-                            </button>
+
+                          {/* Footer */}
+                          <div className="mt-5 pt-4 border-t border-[#EEF1F7] flex items-center justify-between">
+                            <div className="flex flex-col text-[11px]">
+                              {job.deadline ? (
+                                <span className="inline-flex items-center gap-1 font-semibold text-[#FF6B00]">
+                                  <Clock className="w-3 h-3 text-[#FF6B00] shrink-0" />
+                                  {formatApplyByDeadline(job.deadline, language)}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[#6B7694]">
+                                  <Clock className="w-3 h-3" />
+                                  {(job as any).postedAgo || (job.postedDate ? new Date(job.postedDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "Recently Posted")}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Link
+                                href={`/student/jobs/${job.id}`}
+                                className="bg-[#1E5BE0] hover:bg-[#1548b8] text-white text-[13px] font-semibold px-4 py-2 rounded-[8px] transition-colors shadow-sm inline-block"
+                              >
+                                {t("common.applyNow")}
+                              </Link>
+                            </div>
                           </div>
                         </div>
+                      ))}
+                  </div>
 
-                        {/* Two Meta Rows with Icons */}
-                        <div className="mt-4 space-y-1.5 text-[12px] text-[#6B7694]">
-                          <div className="flex items-center gap-4">
-                            <span className="flex items-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-[#6B7694]" /> {job.location}
-                            </span>
-                            <span className="flex items-center gap-1.5">
-                              <Briefcase className="w-3.5 h-3.5 text-[#6B7694]" /> {job.jobType}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-4">
-                            <span className="flex items-center gap-1.5">
-                              <Clock className="w-3.5 h-3.5 text-[#6B7694]" /> {job.experience}
-                            </span>
-                            <span className="flex items-center gap-1.5 font-semibold text-[#0B1F4B]">
-                              <IndianRupee className="w-3.5 h-3.5 text-[#22B573]" /> {formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency || "₹", job.salaryPeriod)}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Skill Chips */}
-                        <div className="mt-4 flex flex-wrap gap-1.5">
-                          {job.skills?.slice(0, 3).map((skill) => (
-                            <span
-                              key={skill}
-                              className="bg-[#E8F0FF] text-[#1E5BE0] text-[11px] font-medium px-2.5 py-1 rounded-[6px]"
-                            >
-                              {skill}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Footer */}
-                      <div className="mt-5 pt-4 border-t border-[#EEF1F7] flex items-center justify-between">
-                        <div className="flex flex-col text-[11px]">
-                          {job.deadline ? (
-                            <span className="inline-flex items-center gap-1 font-semibold text-[#FF6B00]">
-                              <Clock className="w-3 h-3 text-[#FF6B00]" />
-                              Apply by {new Date(job.deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[#6B7694]">
-                              <Clock className="w-3 h-3" />
-                              {(job as any).postedAgo || (job.postedDate ? new Date(job.postedDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "Recently Posted")}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Link
-                            href={`/student/jobs/${job.id}`}
-                            className="bg-[#1E5BE0] hover:bg-[#1548b8] text-white text-[13px] font-semibold px-4 py-2 rounded-[8px] transition-colors shadow-sm inline-block"
-                          >
-                            Apply Now
-                          </Link>
-                        </div>
-                      </div>
+                  {/* 5-Slide Dot Indicators */}
+                  {dailyTopJobs.length > 1 && (
+                    <div className="mt-4 flex items-center justify-center gap-1.5">
+                      {dailyTopJobs.map((job, idx) => (
+                        <button
+                          key={job.id}
+                          type="button"
+                          onClick={() => scrollToRecSlide(idx)}
+                          aria-label={`View recommended slide ${idx + 1}`}
+                          className={`h-2 rounded-full transition-all cursor-pointer ${
+                            idx === recSlideIndex
+                              ? "w-6 bg-[#1E5BE0]"
+                              : "w-2 bg-slate-200 hover:bg-slate-300"
+                          }`}
+                        />
+                      ))}
                     </div>
-                  ))
-                )}
-              </div>
+                  )}
+                </>
+              )}
             </div>
             {/* 5. "Recent Applications" Card with Mobile Card Feed & Desktop Table */}
             <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#EEF1F7] shadow-[0_4px_14px_rgba(11,31,75,0.05)]">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-[15px] sm:text-[16px] font-bold text-[#0B1F4B]">Recent Applications</h3>
+                  <h3 className="text-[15px] sm:text-[16px] font-bold text-[#0B1F4B]">{t("web.recentApplications")}</h3>
                   <p className="text-[11px] sm:text-[12px] text-[#6B7694] mt-0.5">Real-time status updates</p>
                 </div>
                 <Link
                   href="/student/applications"
                   className="text-[12px] sm:text-[13px] font-semibold text-[#1E5BE0] hover:underline flex items-center gap-1"
                 >
-                  <span>View All</span>
+                  <span>{t("common.viewAll")}</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -956,13 +1143,16 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
                 ))}
               </div>
 
-              {/* Full-width solid blue button (10px radius, 48px height) */}
-              <Link
-                href="/student/profile"
-                className="w-full h-[48px] bg-[#1E5BE0] hover:bg-[#1548b8] text-white text-[14px] font-semibold rounded-[10px] flex items-center justify-center transition-colors shadow-sm"
-              >
-                Complete Your Profile →
-              </Link>
+              {/* Full-width solid blue button + AI Autofill App Only option */}
+              <div className="space-y-2.5">
+                <Link
+                  href="/student/profile"
+                  className="w-full min-h-[48px] py-2.5 px-4 bg-[#1E5BE0] hover:bg-[#1548b8] text-white text-[14px] font-semibold rounded-[10px] flex items-center justify-center text-center leading-snug transition-colors shadow-sm"
+                >
+                  Complete Your Profile →
+                </Link>
+                <AiAutofillAppOnlyTrigger variant="button" />
+              </div>
             </div>
 
             {/* 1.5 Recruiter Profile Views Metric Card */}
@@ -1000,12 +1190,12 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
             {/* 2. Upcoming Interviews Card */}
             <div className="bg-white rounded-[14px] p-3.5 sm:p-5 lg:p-6 border border-[#EEF1F7] shadow-[0_4px_14px_rgba(11,31,75,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-[15px] sm:text-[16px] font-bold text-[#0B1F4B]">Upcoming Interviews</h3>
+                <h3 className="text-[15px] sm:text-[16px] font-bold text-[#0B1F4B]">{t("web.upcomingInterviews")}</h3>
                 <Link
                   href="/student/interviews"
                   className="text-[12px] sm:text-[13px] font-semibold text-[#1E5BE0] hover:underline"
                 >
-                  View All
+                  {t("common.viewAll")}
                 </Link>
               </div>
 
@@ -1146,16 +1336,16 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
             {/* 4. Top Recruiters Card */}
             {topRecruiters.length > 0 && (
               <div className="bg-white rounded-[14px] p-3.5 sm:p-5 lg:p-6 border border-[#EEF1F7] shadow-[0_4px_14px_rgba(11,31,75,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-[#1E5BE0]" />
-                    <h3 className="text-[15px] sm:text-[16px] font-bold text-[#0B1F4B]">Top Recruiters</h3>
+                <div className="flex items-start justify-between gap-2 mb-4">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Building2 className="w-4 h-4 text-[#1E5BE0] shrink-0" />
+                    <h3 className="text-[15px] sm:text-[16px] font-bold text-[#0B1F4B] leading-snug">{t("web.topRecruiters")}</h3>
                   </div>
                   <Link
                     href="/student/jobs"
-                    className="text-[13px] font-semibold text-[#1E5BE0] hover:underline"
+                    className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-[#1E5BE0] hover:underline"
                   >
-                    View All
+                    {t("common.viewAll")}
                   </Link>
                 </div>
 
@@ -1219,6 +1409,28 @@ export default function StudentDashboardClient({ initialData }: StudentDashboard
           jobType={shareJobTarget.jobType}
         />
       )}
+
+      {/* Daily Top 5 Job Discovery Swipe Deck (Matches Mobile App) */}
+      <DailyJobDiscoveryModal
+        visible={isDailyDiscoveryVisible}
+        onClose={() => setIsDailyDiscoveryVisible(false)}
+        jobs={dailyTopJobs}
+        savedJobIds={savedJobIdsSet}
+        onSaveJob={(job) => {
+          if (job?.id && !savedJobs[job.id]) {
+            void toggleSave(job.id);
+          }
+        }}
+        onViewJob={(job) => {
+          router.push(`/student/jobs/${job.id}`);
+        }}
+        onExploreAllJobs={() => {
+          router.push("/student/jobs");
+        }}
+        onViewSavedJobs={() => {
+          router.push("/student/saved-jobs");
+        }}
+      />
     </>
   );
 }

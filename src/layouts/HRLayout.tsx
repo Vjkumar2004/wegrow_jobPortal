@@ -19,10 +19,16 @@ import {
   ChevronDown,
   Headphones,
   Sparkles,
+  Languages,
+  ShieldCheck,
 } from "lucide-react";
 import { authService } from "@/services/auth.service";
 import { hrService } from "@/services/hr.service";
 import { getHRAvatarUrl } from "@/lib/utils";
+import { getPlanTierStyle } from "@/lib/planEntitlements";
+import { CompanyPlanSummary } from "@/types";
+import { LanguageButton } from "@/components/common/LanguageButton";
+import { useLanguage } from "@/context/LanguageContext";
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -31,6 +37,7 @@ interface SidebarItem {
   href: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   badge?: string;
+  actionKey?: "post-job" | "company-profile";
 }
 
 const HRShellContext = React.createContext<boolean>(false);
@@ -41,6 +48,7 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const isInsideShell = React.useContext(HRShellContext);
   const pathname = usePathname();
   const router = useRouter();
+  const { t, currentLangMeta, openLanguageModal } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hrUserId, setHrUserId] = useState<string>("");
   const [hrUserName, setHrUserName] = useState("");
@@ -50,6 +58,7 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [showBottomNav, setShowBottomNav] = useState(true);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [hrInquiries, setHrInquiries] = useState<any[]>([]);
+  const isAuthPage = pathname.includes("/login") || pathname.includes("/register");
   const lastScrollYRef = React.useRef(0);
 
   React.useEffect(() => {
@@ -131,11 +140,11 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
     queryKey: ["hr-company"],
     queryFn: () => hrService.getCompanyProfile(),
     staleTime: 60_000,
-    enabled: !isInsideShell,
+    enabled: !isAuthPage && !isInsideShell,
   });
 
   React.useEffect(() => {
-    if (isInsideShell) return;
+    if (isInsideShell || isAuthPage) return;
 
     const localUser = authService.getCurrentUser();
     if (localUser) {
@@ -189,7 +198,7 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => {
       window.removeEventListener("hr-avatar-updated", onAvatarUpdate);
     };
-  }, [isInsideShell]);
+  }, [isInsideShell, isAuthPage]);
 
   React.useEffect(() => {
     if (compProfile?.name) setHrCompanyName(compProfile.name);
@@ -232,7 +241,6 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }
 
   // If this is login or register page, do not render recruiter app shell
-  const isAuthPage = pathname.includes("/login") || pathname.includes("/register");
   if (isAuthPage) {
     return <>{children}</>;
   }
@@ -242,24 +250,27 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
     router.replace("/hr/login");
   };
 
+  const activePlan: CompanyPlanSummary | null | undefined = compProfile?.planSummary;
+  const planStyle = getPlanTierStyle(activePlan?.planTier);
+
   const sidebarLinks: SidebarItem[] = [
-    { label: "Dashboard", href: "/hr/dashboard", icon: LayoutDashboard },
-    { label: "My Jobs", href: "/hr/jobs", icon: Briefcase },
-    { label: "Post New Job", href: "/hr/dashboard?action=post-job", icon: PlusCircle },
-    { label: "Applicants", href: "/hr/applicants", icon: Users },
-    { label: "Interviews", href: "/hr/interviews", icon: Calendar },
+    { label: t("employer.tabDashboard"), href: "/hr/dashboard", icon: LayoutDashboard },
+    { label: t("employer.tabJobs"), href: "/hr/jobs", icon: Briefcase },
+    { label: t("employer.tabPostJob"), href: "/hr/dashboard?action=post-job", icon: PlusCircle, actionKey: "post-job" },
+    { label: t("employer.tabApplicants"), href: "/hr/applicants", icon: Users },
+    { label: t("employer.tabInterviews"), href: "/hr/interviews", icon: Calendar },
     { label: "Recruitment Packages", href: "/hr/packages", icon: Sparkles },
-    { label: "Company Profile", href: "/hr/dashboard?tab=company", icon: Building },
-    { label: "Reports & Analytics", href: "/hr/reports", icon: BarChart3 },
+    { label: t("employer.companyProfile"), href: "/hr/dashboard?tab=company", icon: Building, actionKey: "company-profile" },
+    { label: t("web.reports"), href: "/hr/reports", icon: BarChart3 },
   ];
 
   // 5 core native tabs for recruiter mobile APK dock
   const bottomNavLinks = [
-    { label: "Home", href: "/hr/dashboard", icon: LayoutDashboard },
-    { label: "Jobs", href: "/hr/jobs", icon: Briefcase },
-    { label: "Post Job", href: "/hr/dashboard?action=post-job", icon: PlusCircle, isAction: true },
-    { label: "Candidates", href: "/hr/applicants", icon: Users },
-    { label: "Interviews", href: "/hr/interviews", icon: Calendar },
+    { label: t("tabs.home"), href: "/hr/dashboard", icon: LayoutDashboard },
+    { label: t("tabs.jobs"), href: "/hr/jobs", icon: Briefcase },
+    { label: t("employer.tabPostJob"), href: "/hr/dashboard?action=post-job", icon: PlusCircle, isAction: true },
+    { label: t("employer.tabApplicants"), href: "/hr/applicants", icon: Users },
+    { label: t("employer.tabInterviews"), href: "/hr/interviews", icon: Calendar },
   ];
 
   return (
@@ -293,10 +304,26 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </Link>
             </div>
 
-            {/* Right: Recruiter Badge, Notification, Profile Capsule */}
-            <div className="flex items-center gap-1.5 sm:gap-4 shrink-0">
-              <span className="hidden sm:inline-block px-2.5 py-1 rounded-full bg-[#FFF0E6] text-[#FF6B00] text-[11px] font-bold tracking-wide uppercase border border-[#FFE0CC]">
-                Recruiter Portal
+            {/* Right: Language Switcher, Active Plan Pill, Recruiter Badge, Notification, Profile Capsule */}
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+              {activePlan && (
+                <Link
+                  href="/hr/packages"
+                  title="View active recruitment package & quotas"
+                  className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition hover:shadow-xs whitespace-nowrap ${planStyle.badgeBg} ${planStyle.badgeText} ${planStyle.badgeBorder}`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>{activePlan.planLabel}</span>
+                  <span className="opacity-70 text-[10px] font-semibold">
+                    ({activePlan.jobsUsed}/{activePlan.maxJobPosts})
+                  </span>
+                </Link>
+              )}
+
+              <LanguageButton compact />
+
+              <span className="hidden md:inline-block px-2.5 py-1 rounded-full bg-[#FFF0E6] text-[#FF6B00] text-[11px] font-bold tracking-wide uppercase border border-[#FFE0CC] whitespace-nowrap">
+                {t("employer.employerPortal")}
               </span>
 
               {/* Quick Post Job button on mobile header */}
@@ -472,9 +499,18 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
                           <p className="text-xs text-[#6B7694] truncate mt-0.5">
                             {hrCompanyName || "WeGrow Partner"}
                           </p>
-                          <span className="inline-block mt-1 text-[10px] font-semibold text-[#FF6B00] bg-[#FFF0E6] px-2 py-0.5 rounded-full">
-                            HR Recruiter Portal
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <span className="inline-block text-[10px] font-semibold text-[#FF6B00] bg-[#FFF0E6] px-2 py-0.5 rounded-full">
+                              HR Recruiter Portal
+                            </span>
+                            {activePlan && (
+                              <span
+                                className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${planStyle.badgeBg} ${planStyle.badgeText} ${planStyle.badgeBorder}`}
+                              >
+                                {activePlan.planLabel}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -525,6 +561,23 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         <Calendar className="w-4 h-4 text-[#8B5CF6]" />
                         <span>Scheduled Interviews</span>
                       </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileDropdownOpen(false);
+                          openLanguageModal();
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-4 py-2 text-xs font-semibold text-[#0B1F4B] hover:bg-[#F1F4F9] transition cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Languages className="w-4 h-4 text-[#014E9C]" />
+                          <span>{t("settings.languageRegionTitle")}</span>
+                        </span>
+                        <span data-no-translate className="text-[11px] font-bold text-[#FF6B00]">
+                          {currentLangMeta.nativeName}
+                        </span>
+                      </button>
 
                       <a
                         href="mailto:wegrowjobz@gmail.com?subject=Recruiter%20Support%20Request"
@@ -679,33 +732,33 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         href={item.href}
                         onClick={(e) => {
                           setMobileMenuOpen(false);
-                          if (item.label === "Post New Job") {
+                          if (item.actionKey === "post-job") {
                             if (pathname === "/hr/dashboard") {
                               e.preventDefault();
                               window.dispatchEvent(new CustomEvent("open-post-job"));
                             }
                           }
-                          if (item.label === "Company Profile") {
+                          if (item.actionKey === "company-profile") {
                             if (pathname === "/hr/dashboard") {
                               e.preventDefault();
                               window.dispatchEvent(new CustomEvent("open-company-profile"));
                             }
                           }
                         }}
-                        className={`flex items-center justify-between px-3.5 h-[48px] lg:h-[50px] rounded-xl text-[14px] lg:text-[15px] font-medium transition-all ${
+                        className={`flex items-center justify-between gap-2 px-3.5 min-h-[44px] py-2 rounded-xl text-[13.5px] font-medium transition-all ${
                           isActive
                             ? "bg-[#FFF0E6] text-[#FF6B00] font-semibold border-l-4 border-[#FF6B00] shadow-xs"
                             : "text-[#6B7694] hover:bg-[#F7F9FD] hover:text-[#0B1F4B]"
                         }`}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <Icon
                             className={`w-5 h-5 shrink-0 transition-transform ${
                               isActive ? "text-[#FF6B00] scale-105" : "text-[#6B7694]"
                             }`}
                             strokeWidth={isActive ? 2.2 : 1.75}
                           />
-                          <span>{item.label}</span>
+                          <span className="leading-snug truncate">{item.label}</span>
                         </div>
                         {item.badge && (
                           <span className="bg-[#EF4444] text-white text-[11px] font-bold px-2 py-0.5 rounded-full leading-none shadow-xs">
@@ -717,8 +770,36 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   })}
                 </nav>
 
+                {/* Active Plan Summary Card */}
+                {activePlan && (
+                  <div className="mt-4 pt-3.5 border-t border-[#EEF1F7]">
+                    <Link
+                      href="/hr/packages"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`block rounded-2xl p-3 border transition hover:shadow-xs ${planStyle.badgeBorder} bg-gradient-to-br ${planStyle.gradient}`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5 mb-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7694]">
+                          {t("employer.packages.activePlanLabel")}
+                        </span>
+                        <ShieldCheck className={`w-3.5 h-3.5 ${planStyle.accentText}`} />
+                      </div>
+                      <div className={`text-[13px] font-extrabold ${planStyle.accentText} leading-tight`}>
+                        {activePlan.planLabel}
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-[#6B7694]">
+                        <span>{activePlan.jobsUsed}/{activePlan.maxJobPosts} Jobs</span>
+                        <span>{activePlan.creditsUsed}/{activePlan.maxCandidateCredits} Credits</span>
+                      </div>
+                      <span className="mt-2 inline-block text-[11px] font-bold text-[#1E5BE0]">
+                        {t("employer.packages.upgradeCta")} →
+                      </span>
+                    </Link>
+                  </div>
+                )}
+
                 {/* Bottom "Need Support?" card */}
-                <div className="mt-5 pt-4 border-t border-[#EEF1F7]">
+                <div className="mt-4 pt-4 border-t border-[#EEF1F7]">
                   <div className="bg-[#FFF0E6]/50 rounded-2xl p-3.5 text-center border border-[#FFE0CC]">
                     <div className="w-9 h-9 rounded-full bg-white shadow-xs flex items-center justify-center mx-auto mb-2 text-[#FF6B00]">
                       <Headphones className="w-4 h-4" strokeWidth={1.75} />
@@ -740,7 +821,7 @@ export const HRLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     className="mt-3 w-full flex items-center justify-center gap-2 text-xs font-semibold text-[#EF4444] hover:bg-rose-50 py-2.5 rounded-xl transition-colors cursor-pointer active:scale-98"
                   >
                     <LogOut className="w-4 h-4" strokeWidth={1.75} />
-                    <span>Sign Out</span>
+                    <span>{t("web.signOut")}</span>
                   </button>
                 </div>
               </div>

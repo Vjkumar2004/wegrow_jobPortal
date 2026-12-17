@@ -55,8 +55,39 @@ export interface VerifyMsg91OtpPayload {
   email?: string;
 }
 
-function persistAuthSession(data?: LoginResponseData) {
-  if (!data?.tokens?.accessToken) return;
+export interface SendEmailLoginOtpResponseData {
+  challengeToken: string;
+  expiresInSeconds: number;
+}
+
+export interface VerifyEmailLoginOtpPayload {
+  email: string;
+  otp: string;
+  challengeToken: string;
+  role?: "STUDENT" | "HR";
+}
+
+export interface OtpVerifyResponseData {
+  user: BackendUser | null;
+  tokens: BackendAuthTokens | null;
+  verifiedPhone?: string | null;
+  verifiedEmail?: string | null;
+  isNewUser?: boolean;
+  requiresRoleSelection?: boolean;
+  onboardingToken?: string | null;
+}
+
+export interface CompleteSeekerOnboardingPayload {
+  onboardingToken: string;
+  fullName: string;
+  email?: string;
+  phone?: string;
+  location: string;
+  degree?: string;
+}
+
+function persistAuthSession(data?: LoginResponseData | OtpVerifyResponseData | null) {
+  if (!data?.tokens?.accessToken || !data?.user) return;
   setAuthTokens(data.tokens.accessToken, data.tokens.refreshToken);
   if (typeof window === "undefined") return;
 
@@ -163,14 +194,71 @@ export const authApi = {
    */
   async verifyMsg91Otp(
     payload: VerifyMsg91OtpPayload
-  ): Promise<ApiResponse<LoginResponseData & { verifiedPhone?: string; isNewUser?: boolean }>> {
-    const response = await apiClient.post<
-      ApiResponse<LoginResponseData & { verifiedPhone?: string; isNewUser?: boolean }>
-    >("/auth/otp/verify", {
+  ): Promise<ApiResponse<OtpVerifyResponseData>> {
+    const response = await apiClient.post<ApiResponse<OtpVerifyResponseData>>("/auth/otp/verify", {
       accessToken: payload.accessToken,
       ...(payload.role ? { role: payload.role } : {}),
       ...(payload.name ? { name: payload.name.trim() } : {}),
       ...(payload.email ? { email: payload.email.trim().toLowerCase() } : {}),
+    });
+
+    persistAuthSession(response.data?.data);
+    return response.data;
+  },
+
+  /**
+   * POST /auth/email-otp/send
+   * Sends a 6-digit passwordless login OTP to the candidate's email address
+   */
+  async sendEmailLoginOtp(
+    email: string,
+    role?: "STUDENT" | "HR"
+  ): Promise<ApiResponse<SendEmailLoginOtpResponseData>> {
+    const response = await apiClient.post<ApiResponse<SendEmailLoginOtpResponseData>>(
+      "/auth/email-otp/send",
+      {
+        email: email.trim().toLowerCase(),
+        ...(role ? { role } : {}),
+      }
+    );
+    return response.data;
+  },
+
+  /**
+   * POST /auth/email-otp/verify
+   * Verifies the 6-digit email OTP challenge and starts user session
+   */
+  async verifyEmailLoginOtp(
+    payload: VerifyEmailLoginOtpPayload
+  ): Promise<ApiResponse<OtpVerifyResponseData>> {
+    const response = await apiClient.post<ApiResponse<OtpVerifyResponseData>>(
+      "/auth/email-otp/verify",
+      {
+        email: payload.email.trim().toLowerCase(),
+        otp: payload.otp.trim(),
+        challengeToken: payload.challengeToken,
+        ...(payload.role ? { role: payload.role } : {}),
+      }
+    );
+
+    persistAuthSession(response.data?.data);
+    return response.data;
+  },
+
+  /**
+   * POST /auth/seeker/onboard
+   * Completes first-time candidate registration after mobile/email OTP verification
+   */
+  async completeSeekerOnboarding(
+    payload: CompleteSeekerOnboardingPayload
+  ): Promise<ApiResponse<LoginResponseData>> {
+    const response = await apiClient.post<ApiResponse<LoginResponseData>>("/auth/seeker/onboard", {
+      onboardingToken: payload.onboardingToken,
+      fullName: payload.fullName.trim(),
+      location: payload.location.trim(),
+      ...(payload.email?.trim() ? { email: payload.email.trim().toLowerCase() } : {}),
+      ...(payload.phone?.trim() ? { phone: payload.phone.trim() } : {}),
+      ...(payload.degree?.trim() ? { degree: payload.degree.trim() } : {}),
     });
 
     persistAuthSession(response.data?.data);
@@ -242,6 +330,9 @@ export const authApi = {
         if (userStr) {
           try {
             const parsed = JSON.parse(userStr);
+            parsed.role = user.role;
+            parsed.status = user.status;
+            parsed.email = user.email;
             parsed.avatarUrl = avatarUrl;
             parsed.avatar = avatarUrl;
             if (user.hrProfile) parsed.hrProfile = user.hrProfile;

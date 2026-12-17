@@ -98,9 +98,9 @@ export const ContactSalesModal: React.FC<ContactSalesModalProps> = ({
 
       const payload: PackageEnquirySubmission = {
         id: `sales-${Date.now()}`,
-        packageId: "workforce-partner",
-        packageName: "Workforce Partner (Dedicated Retainer)",
-        packagePrice: "Custom Enterprise Pricing",
+        packageId: "elite-hire",
+        packageName: "Elite Hire (Priority End-to-End)",
+        packagePrice: "Starting From ₹9,999 + GST",
         companyName: formData.companyName.trim(),
         contactPerson: formData.contactPerson.trim(),
         email: formData.email.trim(),

@@ -1,4 +1,4 @@
-export type PackageTier = "standard" | "professional" | "end-to-end" | "workforce-partner";
+export type PackageTier = "free-access" | "quick-hire" | "pro-hire" | "elite-hire";
 
 export interface RecruitmentPackage {
   id: PackageTier;
@@ -17,10 +17,10 @@ export interface RecruitmentPackage {
 export interface ComparisonRow {
   service: string;
   category?: string;
-  standard: boolean;
-  professional: boolean;
-  endToEnd: boolean;
-  workforcePartner: boolean;
+  freeAccess: string | boolean;
+  quickHire: string | boolean;
+  proHire: string | boolean;
+  eliteHire: string | boolean;
 }
 
 export interface WorkflowStep {

@@ -36,12 +36,15 @@ interface SidebarItem {
 const StudentShellContext = React.createContext<boolean>(false);
 
 import { AuthGuard } from "@/components/common/AuthGuard";
+import { LanguageButton } from "@/components/common/LanguageButton";
+import { useLanguage } from "@/context/LanguageContext";
 
 export const StudentLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isInsideShell = React.useContext(StudentShellContext);
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navImgError, setNavImgError] = useState(false);
   const [showBottomNav, setShowBottomNav] = useState(true);
@@ -239,25 +242,25 @@ export const StudentLayout: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const sidebarLinks: SidebarItem[] = [
-    { label: "Dashboard", href: "/student/dashboard", icon: LayoutDashboard },
-    { label: "Browse Jobs", href: "/student/jobs", icon: Briefcase },
-    { label: "My Applications", href: "/student/applications", icon: FileCheck },
-    { label: "Interviews", href: "/student/interviews", icon: Calendar },
-    { label: "Saved Jobs", href: "/student/saved-jobs", icon: Bookmark },
-    { label: "Profile", href: "/student/profile", icon: User },
-    { label: "Resume", href: "/student/resume", icon: FileText },
-    { label: "Reports", href: "/student/reports", icon: BarChart3 },
-    { label: "Notifications", href: "/student/notifications", icon: Bell, badge: unreadNotifCount > 0 ? (unreadNotifCount > 99 ? "99+" : String(unreadNotifCount)) : undefined },
-    { label: "Settings", href: "/student/settings", icon: Settings },
+    { label: t("web.dashboard"), href: "/student/dashboard", icon: LayoutDashboard },
+    { label: t("web.browseJobs"), href: "/student/jobs", icon: Briefcase },
+    { label: t("web.myApplications"), href: "/student/applications", icon: FileCheck },
+    { label: t("tabs.interviews"), href: "/student/interviews", icon: Calendar },
+    { label: t("web.savedJobs"), href: "/student/saved-jobs", icon: Bookmark },
+    { label: t("tabs.profile"), href: "/student/profile", icon: User },
+    { label: t("web.resumes"), href: "/student/resume", icon: FileText },
+    { label: t("web.reports"), href: "/student/reports", icon: BarChart3 },
+    { label: t("web.notifications"), href: "/student/notifications", icon: Bell, badge: unreadNotifCount > 0 ? (unreadNotifCount > 99 ? "99+" : String(unreadNotifCount)) : undefined },
+    { label: t("web.settings"), href: "/student/settings", icon: Settings },
   ];
 
   // 5 core native tabs for mobile APK bottom bar
   const bottomNavLinks = [
-    { label: "Home", href: "/student/dashboard", icon: LayoutDashboard },
-    { label: "Jobs", href: "/student/jobs", icon: Briefcase },
-    { label: "Applications", href: "/student/applications", icon: FileCheck },
-    { label: "Interviews", href: "/student/interviews", icon: Calendar },
-    { label: "Profile", href: "/student/profile", icon: User },
+    { label: t("tabs.home"), href: "/student/dashboard", icon: LayoutDashboard },
+    { label: t("tabs.jobs"), href: "/student/jobs", icon: Briefcase },
+    { label: t("tabs.applications"), href: "/student/applications", icon: FileCheck },
+    { label: t("tabs.interviews"), href: "/student/interviews", icon: Calendar },
+    { label: t("tabs.profile"), href: "/student/profile", icon: User },
   ];
 
   const navAvatar = studentProfile.avatarUrl || studentProfile.avatar || studentProfile.photoUrl;
@@ -293,8 +296,10 @@ export const StudentLayout: React.FC<{ children: React.ReactNode }> = ({ childre
             </Link>
           </div>
 
-          {/* Right: Quick Notifications + Profile */}
-          <div className="flex items-center gap-1.5 sm:gap-4 shrink-0">
+          {/* Right: Language Switcher + Quick Notifications + Profile */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <LanguageButton compact />
+
             {/* Bell Icon with badge */}
             <Link
               href="/student/notifications"
@@ -527,20 +532,20 @@ export const StudentLayout: React.FC<{ children: React.ReactNode }> = ({ childre
                       key={item.href}
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center justify-between px-3.5 h-[48px] lg:h-[50px] rounded-xl text-[14px] lg:text-[15px] font-medium transition-all ${
+                      className={`flex items-center justify-between gap-2 px-3.5 min-h-[44px] py-2 rounded-xl text-[13.5px] font-medium transition-all ${
                         isActive
                           ? "bg-[#E3EEFF] text-[#1E5BE0] font-semibold border-l-4 border-[#1E5BE0] shadow-xs"
                           : "text-[#6B7694] hover:bg-[#F7F9FD] hover:text-[#0B1F4B]"
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <Icon
                           className={`w-5 h-5 shrink-0 transition-transform ${
                             isActive ? "text-[#1E5BE0] scale-105" : "text-[#6B7694]"
                           }`}
                           strokeWidth={isActive ? 2.2 : 1.75}
                         />
-                        <span>{item.label}</span>
+                        <span className="leading-snug truncate">{item.label}</span>
                       </div>
                       {item.badge && (
                         <span className="bg-[#EF4444] text-white text-[11px] font-bold px-2 py-0.5 rounded-full leading-none shadow-xs">
@@ -575,7 +580,7 @@ export const StudentLayout: React.FC<{ children: React.ReactNode }> = ({ childre
                   className="mt-3 w-full flex items-center justify-center gap-2 text-xs font-semibold text-[#EF4444] hover:bg-rose-50 py-2.5 rounded-xl transition-colors cursor-pointer active:scale-98"
                 >
                   <LogOut className="w-4 h-4" strokeWidth={1.75} />
-                  <span>Sign Out</span>
+                  <span>{t("web.signOut")}</span>
                 </button>
               </div>
             </div>

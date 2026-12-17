@@ -23,6 +23,7 @@ import {
   Loader2,
   ChevronRight,
   Share2,
+  GraduationCap,
 } from "lucide-react";
 import { ShareJobModal } from "@/components/common/ShareJobModal";
 import { StudentBrowseJobsPageData, StudentBrowseJobItem } from "@/types";
@@ -30,12 +31,15 @@ import { jobsService } from "@/services/jobs.service";
 import { studentService } from "@/services/student.service";
 import { getCompanyLogoUrl, getCompanyLogoProxyUrl } from "@/lib/utils";
 import { HiringTypePill } from "@/components/jobs/HiringTypeBadge";
+import { useLanguage } from "@/context/LanguageContext";
+import { formatApplyByDeadline } from "@/lib/i18n";
 
 interface StudentBrowseJobsClientProps {
   initialData: StudentBrowseJobsPageData;
 }
 
 export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJobsClientProps) {
+  const { language, t } = useLanguage();
   const queryClient = useQueryClient();
 
   // Purge any legacy client-side localStorage applied flags on mount so DB is the true single source
@@ -92,15 +96,22 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
   const searchParams = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(() => searchParams?.get("search") || searchParams?.get("company") || "");
 
+  const [selectedLocation, setSelectedLocation] = useState("All");
+  const [selectedJobType, setSelectedJobType] = useState(() => {
+    const jt = searchParams?.get("jobType");
+    return jt && jt !== "All" ? jt : "All";
+  });
+
   useEffect(() => {
     const q = searchParams?.get("search") || searchParams?.get("company");
     if (q) {
       setSearchTerm(q);
     }
+    const jt = searchParams?.get("jobType");
+    if (jt) {
+      setSelectedJobType(jt);
+    }
   }, [searchParams]);
-
-  const [selectedLocation, setSelectedLocation] = useState("All");
-  const [selectedJobType, setSelectedJobType] = useState("All");
   const [selectedExperience, setSelectedExperience] = useState("All");
   const [selectedWorkMode, setSelectedWorkMode] = useState("All");
   const [selectedSalary, setSelectedSalary] = useState("All");
@@ -187,6 +198,37 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchTerm]);
 
+  // Ensure all published Internships or Part-Time jobs are fetched & merged when filtered
+  useEffect(() => {
+    const wantsInternships =
+      selectedJobType.toLowerCase() === "internship" ||
+      activeQuickFilter.toLowerCase() === "internship";
+    const wantsPartTime =
+      selectedJobType.toLowerCase() === "part time" ||
+      activeQuickFilter.toLowerCase() === "part time";
+    if (!wantsInternships && !wantsPartTime) return;
+
+    let isMounted = true;
+    jobsService
+      .getBrowseJobsPageData({
+        jobType: wantsPartTime ? "Part Time" : "Internship",
+        limit: 50,
+      })
+      .then((res) => {
+        if (!isMounted || !res?.jobs?.length) return;
+        setJobs((prev) => {
+          const map = new Map(prev.map((j) => [j.id, j]));
+          res.jobs.forEach((j) => map.set(j.id, j));
+          return Array.from(map.values());
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedJobType, activeQuickFilter]);
+
   const handleImmediateSearch = async () => {
     if (!searchTerm.trim()) return;
     try {
@@ -251,7 +293,32 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
     return result;
   }, [jobs]);
 
-  const quickFilters = ["Fresher", "Internship", "Full Time", "Remote", "Chennai", "Bangalore", "IT", "Marketing", "Design", "Data Analyst"];
+  const categoryCounts = useMemo(() => {
+    let fullTime = 0;
+    let partTime = 0;
+    let internship = 0;
+    for (const j of jobs) {
+      const jt = (j.jobType || "").toLowerCase();
+      if (jt === "internship") internship += 1;
+      else if (jt === "part time") partTime += 1;
+      else if (jt === "full time") fullTime += 1;
+    }
+    return { all: jobs.length, fullTime, partTime, internship };
+  }, [jobs]);
+
+  const handleSelectCategoryTab = (cat: "All" | "Full Time" | "Part Time" | "Internship") => {
+    setSelectedJobType(cat);
+    const activeQf = activeQuickFilter.toLowerCase();
+    if (
+      activeQf === "internship" ||
+      activeQf === "full time" ||
+      activeQf === "part time"
+    ) {
+      setActiveQuickFilter("");
+    }
+  };
+
+  const quickFilters = ["Fresher", "Internship", "Full Time", "Part Time", "Remote", "Chennai", "Bangalore", "IT", "Marketing", "Design", "Data Analyst"];
 
   const filteredJobs = jobs.filter((job) => {
     if (searchTerm.trim()) {
@@ -293,6 +360,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
       if (qf === "fresher" && !combined.match(/0-?|fresher|entry/)) return false;
       if (qf === "internship" && (job.jobType || "").toLowerCase() !== "internship") return false;
       if (qf === "full time" && (job.jobType || "").toLowerCase() !== "full time") return false;
+      if (qf === "part time" && (job.jobType || "").toLowerCase() !== "part time") return false;
       if (qf === "remote" && !combined.includes("remote")) return false;
       if (qf === "chennai" && !(job.location || "").toLowerCase().includes("chennai")) return false;
       if (qf === "bangalore" && !(job.location || "").toLowerCase().match(/bangalore|bengaluru/)) return false;
@@ -379,15 +447,15 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
 
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-[26px] sm:text-[30px] font-[800] text-[#0B1F4B] tracking-tight">Browse Jobs</h1>
-            <p className="text-[14px] text-[#6B7694] mt-0.5">Find the right opportunity and start your career journey.</p>
+          <div className="min-w-0">
+            <h1 className="text-[24px] sm:text-[28px] font-[800] text-[#0B1F4B] tracking-tight leading-snug">{t("web.browseJobs")}</h1>
+            <p className="text-[13.5px] text-[#6B7694] mt-0.5">{t("dashboard.heroSub")}</p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:block text-[13px] font-semibold text-[#6B7694] bg-white border border-[#E3E8F0] rounded-xl px-3 py-1.5">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <span className="hidden sm:block text-[13px] font-semibold text-[#6B7694] bg-white border border-[#E3E8F0] rounded-xl px-3 py-1.5 whitespace-nowrap">
               <span className="text-[#1E5BE0]">{sortedFilteredJobs.length}</span>
               {jobs.length > 0 && sortedFilteredJobs.length !== jobs.length ? ` / ${jobs.length}` : ""}{" "}
-              {sortedFilteredJobs.length === 1 ? "Job" : "Jobs"}
+              <span>{t("tabs.jobs")}</span>
             </span>
             <div className="relative">
               <select
@@ -415,6 +483,104 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
               ))}
             </div>
           </div>
+        </div>
+
+        {/* Category Filter Tabs (All Openings | Full-Time Jobs | Part-Time | Internships) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleSelectCategoryTab("All")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-bold border transition-all cursor-pointer ${
+              selectedJobType === "All" &&
+              activeQuickFilter.toLowerCase() !== "internship" &&
+              activeQuickFilter.toLowerCase() !== "part time"
+                ? "bg-[#1E5BE0] text-white border-[#1E5BE0] shadow-xs"
+                : "bg-white text-[#0B1F4B] border-[#E3E8F0] hover:border-[#1E5BE0]/50"
+            }`}
+          >
+            <span>All Openings</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                selectedJobType === "All" &&
+                activeQuickFilter.toLowerCase() !== "internship" &&
+                activeQuickFilter.toLowerCase() !== "part time"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#F1F4F9] text-[#6B7694]"
+              }`}
+            >
+              {categoryCounts.all}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectCategoryTab("Full Time")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-bold border transition-all cursor-pointer ${
+              selectedJobType.toLowerCase() === "full time"
+                ? "bg-[#1E5BE0] text-white border-[#1E5BE0] shadow-xs"
+                : "bg-white text-[#0B1F4B] border-[#E3E8F0] hover:border-[#1E5BE0]/50"
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5 shrink-0" />
+            <span>Full-Time Jobs</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                selectedJobType.toLowerCase() === "full time"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#F1F4F9] text-[#6B7694]"
+              }`}
+            >
+              {categoryCounts.fullTime}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectCategoryTab("Part Time")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-bold border transition-all cursor-pointer ${
+              selectedJobType.toLowerCase() === "part time" ||
+              activeQuickFilter.toLowerCase() === "part time"
+                ? "bg-[#1E5BE0] text-white border-[#1E5BE0] shadow-xs"
+                : "bg-white text-[#0B1F4B] border-[#E3E8F0] hover:border-[#1E5BE0]/50"
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>Part-Time</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                selectedJobType.toLowerCase() === "part time" ||
+                activeQuickFilter.toLowerCase() === "part time"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#F1F4F9] text-[#6B7694]"
+              }`}
+            >
+              {categoryCounts.partTime}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectCategoryTab("Internship")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-bold border transition-all cursor-pointer ${
+              selectedJobType.toLowerCase() === "internship" ||
+              activeQuickFilter.toLowerCase() === "internship"
+                ? "bg-[#FF6B00] text-white border-[#FF6B00] shadow-xs"
+                : "bg-white text-[#0B1F4B] border-[#E3E8F0] hover:border-[#FF6B00]/60"
+            }`}
+          >
+            <GraduationCap className="w-4 h-4 shrink-0" />
+            <span>Internships</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                selectedJobType.toLowerCase() === "internship" ||
+                activeQuickFilter.toLowerCase() === "internship"
+                  ? "bg-white/25 text-white"
+                  : "bg-[#FFF0E6] text-[#FF6B00]"
+              }`}
+            >
+              {categoryCounts.internship}
+            </span>
+          </button>
         </div>
 
         {/* Filter card */}
@@ -467,8 +633,8 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
             </button>
           </div>
 
-          {/* Dropdowns (Collapsible on mobile, always visible on tablet/desktop) */}
-          <div className={`${mobileFiltersOpen ? "grid" : "hidden sm:grid"} grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-1`}>
+          {/* Dropdowns (Collapsible on mobile, clean grid on laptop/desktop) */}
+          <div className={`${mobileFiltersOpen ? "grid" : "hidden sm:grid"} grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5 gap-2.5 pt-1`}>
             {[
               { icon: <MapPin className="w-3.5 h-3.5" />, val: selectedLocation, set: setSelectedLocation, opts: dynamicLocationOptions },
               { icon: <Briefcase className="w-3.5 h-3.5" />, val: selectedJobType, set: setSelectedJobType, opts: [["All","Job Type"],["Full Time","Full Time"],["Internship","Internship"],["Part Time","Part Time"]] },
@@ -490,15 +656,15 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
             ))}
           </div>
 
-          {/* Quick filters (Horizontal swipeable chip row) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none" style={{ scrollbarWidth: "none" }}>
+          {/* Quick filters (Clean wrapping chip row so pills never clip mid-word) */}
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <span className="text-[11px] font-semibold text-[#6B7694] shrink-0 hidden sm:inline">Quick:</span>
             {quickFilters.map((qf) => (
               <button
                 key={qf}
                 type="button"
                 onClick={() => setActiveQuickFilter(activeQuickFilter === qf ? "" : qf)}
-                className={`text-[12px] font-semibold px-3 py-1.5 rounded-full whitespace-nowrap transition-all cursor-pointer shrink-0 active:scale-95 ${
+                className={`text-[12px] font-semibold px-3 py-1.5 rounded-full transition-all cursor-pointer active:scale-95 ${
                   activeQuickFilter === qf ? "bg-[#1E5BE0] text-white shadow-xs" : "bg-[#F4F6FA] text-[#6B7694] hover:bg-[#EEF4FF] hover:text-[#1E5BE0]"
                 }`}
               >
@@ -542,7 +708,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
             )}
           </div>
         ) : (
-          <div className={viewMode === "grid" ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3 gap-4" : "space-y-3"}>
+          <div className={viewMode === "grid" ? "grid grid-cols-1 md:grid-cols-2 gap-4" : "space-y-3"}>
             {sortedFilteredJobs.slice(0, visibleCount).map((job) => {
               const visibleSkills = (job.skills ?? []).slice(0, 3);
               const extraSkills = Math.max(0, (job.skills ?? []).length - 3);
@@ -550,12 +716,12 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
               return (
                 <div
                   key={job.id}
-                  className={`group bg-white border border-[#EEF1F7] rounded-2xl shadow-sm hover:shadow-md hover:border-[#1E5BE0]/30 transition-all duration-200 hover:-translate-y-0.5 flex flex-col ${
+                  className={`group min-w-0 w-full overflow-hidden bg-white border border-[#EEF1F7] rounded-2xl shadow-sm hover:shadow-md hover:border-[#1E5BE0]/30 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between ${
                     viewMode === "list" ? "sm:flex-row sm:items-center p-4 sm:gap-5" : "p-5"
                   }`}
                 >
                   {/* Card body */}
-                  <div className={`flex flex-col gap-3 ${viewMode === "list" ? "flex-1 min-w-0" : ""}`}>
+                  <div className={`flex flex-col gap-3 min-w-0 ${viewMode === "list" ? "flex-1" : ""}`}>
 
                     {/* Top: logo + company + title + bookmark */}
                     <div className="flex items-start justify-between gap-3">
@@ -566,7 +732,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
                           logo={job.company.logo}
                           size={44}
                         />
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[12px] font-semibold text-[#6B7694] truncate">{job.company.name}</span>
                             {job.verified && (
@@ -615,12 +781,28 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
                     {/* Meta pills */}
                     <div className="flex flex-wrap gap-1.5">
                       {[
-                        { icon: <MapPin className="w-3 h-3" />, label: job.location },
-                        { icon: <Briefcase className="w-3 h-3" />, label: job.jobType },
-                        { icon: <Building2 className="w-3 h-3" />, label: job.workMode },
-                        { icon: <Clock className="w-3 h-3" />, label: job.experience },
+                        { icon: <MapPin className="w-3 h-3" />, label: job.location, isIntern: false },
+                        {
+                          icon:
+                            (job.jobType || "").toLowerCase() === "internship" ? (
+                              <GraduationCap className="w-3 h-3" />
+                            ) : (
+                              <Briefcase className="w-3 h-3" />
+                            ),
+                          label: job.jobType,
+                          isIntern: (job.jobType || "").toLowerCase() === "internship",
+                        },
+                        { icon: <Building2 className="w-3 h-3" />, label: job.workMode, isIntern: false },
+                        { icon: <Clock className="w-3 h-3" />, label: job.experience, isIntern: false },
                       ].filter(m => m.label).map((m, i) => (
-                        <span key={i} className="inline-flex items-center gap-1 bg-[#F4F6FA] text-[#6B7694] text-[11px] font-medium px-2 py-1 rounded-full">
+                        <span
+                          key={i}
+                          className={`inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full ${
+                            m.isIntern
+                              ? "bg-[#FFF0E6] text-[#FF6B00] font-semibold border border-[#FFE0CC]"
+                              : "bg-[#F4F6FA] text-[#6B7694] font-medium"
+                          }`}
+                        >
                           {m.icon}{m.label}
                         </span>
                       ))}
@@ -653,30 +835,30 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
                   </div>
 
                   {/* Footer */}
-                  <div className={`flex items-center justify-between gap-3 ${viewMode === "list" ? "sm:flex-col sm:items-end sm:justify-center shrink-0 mt-3 sm:mt-0" : "mt-4 pt-3.5 border-t border-[#F0F2F8]"}`}>
-                    <div className="text-[12px] flex items-center gap-1">
+                  <div className={`flex flex-wrap items-center justify-between gap-2.5 ${viewMode === "list" ? "sm:flex-col sm:items-end sm:justify-center shrink-0 mt-3 sm:mt-0" : "mt-4 pt-3.5 border-t border-[#F0F2F8]"}`}>
+                    <div className="text-[12px] flex items-center gap-1 min-w-0">
                       {job.deadline ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-[#FF6B00]">
-                          <Clock className="w-3.5 h-3.5 text-[#FF6B00]" />
-                          Apply by {new Date(job.deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#FF6B00] flex-wrap">
+                          <Clock className="w-3.5 h-3.5 text-[#FF6B00] shrink-0" />
+                          <span>{formatApplyByDeadline(job.deadline, language)}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[#9BA5BB]">
-                          <Clock className="w-3 h-3" />
-                          {job.postedAgo || "Open until filled"}
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span>{job.postedAgo || "Open until filled"}</span>
                         </span>
                       )}
                     </div>
                     {job.hasApplied ? (
-                      <span className="inline-flex items-center gap-1 bg-[#E5F8EE] text-[#1E9E63] text-[12px] font-bold px-3 py-1.5 rounded-xl border border-[#22B573]/20">
+                      <span className="shrink-0 inline-flex items-center gap-1 bg-[#E5F8EE] text-[#1E9E63] text-[12px] font-bold px-3 py-1.5 rounded-xl border border-[#22B573]/20">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Applied
                       </span>
                     ) : (
                       <Link
                         href={`/student/jobs/${job.id}`}
-                        className="inline-flex items-center gap-1.5 bg-[#FF6B00] hover:bg-[#e06000] text-white text-[13px] font-bold px-4 py-2 rounded-xl transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(255,107,0,0.35)] cursor-pointer"
+                        className="shrink-0 max-w-full inline-flex items-center justify-center gap-1.5 bg-[#FF6B00] hover:bg-[#e06000] text-white text-[13px] font-bold px-4 py-2 rounded-xl transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(255,107,0,0.35)] cursor-pointer text-center leading-tight"
                       >
-                        Apply Now <ArrowRight className="w-3.5 h-3.5" />
+                        Apply Now <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                       </Link>
                     )}
                   </div>
@@ -714,7 +896,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
       <aside className="w-full xl:w-[280px] shrink-0 space-y-4">
 
         {/* Profile Completion */}
-        <div className="bg-white rounded-2xl border border-[#EEF1F7] shadow-sm p-5">
+        <div className="bg-white rounded-2xl border border-[#EEF1F7] shadow-sm p-5 min-w-0 overflow-hidden">
           <div className="flex items-center justify-between mb-1">
             <h3 className="text-[15px] font-bold text-[#0B1F4B]">Profile Completion</h3>
             <span className="text-[16px] font-bold text-[#1E5BE0]">{profileCompletion.percentage}%</span>
@@ -735,7 +917,7 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
           </div>
           <Link
             href="/student/profile"
-            className="w-full h-11 bg-[#FF6B00] hover:bg-[#e06000] text-white text-[13px] font-bold rounded-xl flex items-center justify-center transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(255,107,0,0.3)]"
+            className="w-full min-h-[44px] py-2.5 px-4 bg-[#FF6B00] hover:bg-[#e06000] text-white text-[13px] font-bold rounded-xl flex items-center justify-center text-center leading-snug transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(255,107,0,0.3)]"
           >
             Complete Your Profile →
           </Link>
@@ -743,9 +925,9 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
 
         {/* Top Recruiters */}
         {topCompanies.length > 0 && (
-          <div className="bg-white rounded-2xl border border-[#EEF1F7] shadow-sm p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[15px] font-bold text-[#0B1F4B]">Top Recruiters Hiring</h3>
+          <div className="bg-white rounded-2xl border border-[#EEF1F7] shadow-sm p-5 min-w-0 overflow-hidden">
+            <div className="flex items-start justify-between gap-2 mb-4 min-w-0">
+              <h3 className="text-[15px] font-bold text-[#0B1F4B] leading-snug min-w-0">Top Recruiters Hiring</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -755,12 +937,12 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
                   setSelectedWorkMode("All");
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="text-[12px] font-semibold text-[#1E5BE0] hover:underline cursor-pointer"
+                className="shrink-0 whitespace-nowrap text-[12px] font-semibold text-[#1E5BE0] hover:underline cursor-pointer pt-0.5"
               >
                 View All
               </button>
             </div>
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 min-w-0">
               {topCompanies.map((comp) => (
                 <button
                   key={comp.id}
@@ -769,13 +951,13 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
                     setSearchTerm(comp.name);
                     window.scrollTo({ top: 220, behavior: "smooth" });
                   }}
-                  className="w-full flex items-center justify-between gap-3 cursor-pointer hover:bg-[#F7F9FD] rounded-xl px-2.5 py-2 -mx-2.5 transition-colors group text-left"
+                  className="w-full min-w-0 flex items-center justify-between gap-2.5 cursor-pointer hover:bg-[#F7F9FD] rounded-xl px-2.5 py-2 -mx-2.5 transition-colors group text-left"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <CompanyLogo id={comp.id} name={comp.name} logo={comp.logo} size={36} />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-[13px] font-bold text-[#0B1F4B] group-hover:text-[#1E5BE0] transition-colors truncate">{comp.name}</p>
-                      <p className="text-[11px] text-[#9BA5BB]">{comp.openings}</p>
+                      <p className="text-[11px] text-[#9BA5BB] truncate">{comp.openings}</p>
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-[#FF6B00] group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -787,22 +969,22 @@ export default function StudentBrowseJobsClient({ initialData }: StudentBrowseJo
 
         {/* Latest Jobs */}
         {latestJobs.length > 0 && (
-          <div className="bg-white rounded-2xl border border-[#EEF1F7] shadow-sm p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[15px] font-bold text-[#0B1F4B]">Latest Jobs</h3>
-              <Link href="/student/jobs" className="text-[12px] font-semibold text-[#1E5BE0] hover:underline">View All</Link>
+          <div className="bg-white rounded-2xl border border-[#EEF1F7] shadow-sm p-5 min-w-0 overflow-hidden">
+            <div className="flex items-start justify-between gap-2 mb-4 min-w-0">
+              <h3 className="text-[15px] font-bold text-[#0B1F4B] leading-snug min-w-0">Latest Jobs</h3>
+              <Link href="/student/jobs" className="shrink-0 whitespace-nowrap text-[12px] font-semibold text-[#1E5BE0] hover:underline pt-0.5">View All</Link>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-3 min-w-0">
               {latestJobs.map((lj) => (
-                <div key={lj.id} className="flex items-center gap-2.5">
+                <div key={lj.id} className="flex items-center gap-2.5 min-w-0 w-full">
                   <CompanyLogo id={lj.id} name={lj.title} logo={lj.logo} size={32} />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/student/jobs/${lj.id}`}>
+                    <Link href={`/student/jobs/${lj.id}`} className="block min-w-0">
                       <p className="text-[13px] font-bold text-[#0B1F4B] hover:text-[#1E5BE0] truncate transition-colors">{lj.title}</p>
                     </Link>
                     <p className="text-[11px] text-[#9BA5BB] truncate">{lj.companyCity}</p>
                   </div>
-                  <span className="text-[11px] text-[#9BA5BB] shrink-0">{lj.timeAgo}</span>
+                  <span className="text-[10.5px] text-[#9BA5BB] shrink-0 max-w-[82px] truncate text-right" title={lj.timeAgo}>{lj.timeAgo}</span>
                 </div>
               ))}
             </div>

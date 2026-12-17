@@ -5,6 +5,7 @@ export function formatCompanySize(size?: string): string | undefined {
     SIZE_11_50: "11-50 Employees",
     SIZE_51_200: "51-200 Employees",
     SIZE_201_500: "201-500 Employees",
+    SIZE_500_PLUS: "500+ Employees",
     SIZE_501_1000: "501-1,000 Employees",
     SIZE_1000_PLUS: "1,000+ Employees",
   };
@@ -14,7 +15,17 @@ export function formatCompanySize(size?: string): string | undefined {
 import apiClient from "./api";
 import { Job, Company, JobType, WorkMode, HiringType } from "@/types";
 import { BackendPublicJob } from "@/types/api";
-import { getCompanyLogoUrl, formatSalary } from "@/lib/utils";
+import { getCompanyLogoUrl, formatSalary, normalizeCompanyNameKey } from "@/lib/utils";
+
+export interface PartnerLogoItem {
+  id: string;
+  name: string;
+  slug?: string;
+  logoUrl: string;
+  industry?: string;
+  location?: string;
+  jobsCount?: number;
+}
 
 export interface JobFilterParams {
   search?: string;
@@ -165,6 +176,9 @@ export function mapBackendJobToFrontend(bj: BackendPublicJob): Job {
     })(),
     hasApplied: Boolean((bj as any).hasApplied),
     applicationId: (bj as any).applicationId || undefined,
+    isFeatured: Boolean((bj as any).isFeatured),
+    planTierSnapshot: (bj as any).planTierSnapshot || undefined,
+    planExpiresAt: (bj as any).planExpiresAt || undefined,
     hiringType: mapHiringTypeToFrontend((bj as any).hiringType),
     hiringStages: Array.isArray((bj as any).hiringStages) ? (bj as any).hiringStages : undefined,
     isExternal: Boolean((bj as any).isExternal),
@@ -179,7 +193,7 @@ export const jobsService = {
       if (params?.search) queryParams.search = params.search;
       if (params?.location && params.location !== "All") queryParams.location = params.location;
       if (params?.page) queryParams.page = Math.max(1, Number(params.page) || 1);
-      queryParams.limit = Math.min(Number(params?.limit) || 50, 100);
+      queryParams.limit = Math.min(Number(params?.limit) || 50, 50);
 
       // Map workMode filter
       if (params?.workMode && params.workMode !== "All") {
@@ -274,6 +288,58 @@ export const jobsService = {
         }
       }
       return Array.from(companyMap.values());
+    } catch {
+      return [];
+    }
+  },
+
+  async getPartnerLogos(): Promise<PartnerLogoItem[]> {
+    try {
+      const response = await apiClient.get<{
+        success: boolean;
+        data?: { items?: PartnerLogoItem[] };
+      }>("/jobs/companies");
+      const items = response.data?.data?.items;
+      if (Array.isArray(items) && items.length > 0) {
+        return items.filter((item) => Boolean(item.name && item.logoUrl));
+      }
+    } catch {
+      // Fallback to published jobs if /jobs/companies endpoint is unavailable
+    }
+
+    try {
+      const [page1, page2] = await Promise.all([
+        this.getJobs({ limit: 50, page: 1 }),
+        this.getJobs({ limit: 50, page: 2 }),
+      ]);
+      const jobs = [...page1, ...page2];
+      const unique: PartnerLogoItem[] = [];
+      const seenNames = new Set<string>();
+      const seenPaths = new Set<string>();
+
+      for (const j of jobs) {
+        if (j.isExternal) continue;
+        const name = j.company?.name?.trim();
+        const logoUrl = j.company?.logo?.trim();
+        if (!name || !logoUrl) continue;
+        // Require a real Cloudflare R2 / uploaded logo (skip local placeholder fallback)
+        if (!logoUrl.includes("r2.cloudflarestorage.com") && !logoUrl.includes("/logos/")) {
+          continue;
+        }
+        const normName = normalizeCompanyNameKey(name);
+        const basePath = logoUrl.split("?")[0].toLowerCase();
+        if (!normName || seenNames.has(normName) || seenPaths.has(basePath)) continue;
+        seenNames.add(normName);
+        seenPaths.add(basePath);
+        unique.push({
+          id: j.company.id,
+          name,
+          logoUrl,
+          industry: j.company.industry,
+          location: j.company.location,
+        });
+      }
+      return unique;
     } catch {
       return [];
     }

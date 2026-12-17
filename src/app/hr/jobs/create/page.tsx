@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Briefcase,
   ArrowLeft,
@@ -22,8 +23,19 @@ import {
   X,
 } from "lucide-react";
 import { hrService } from "@/services/hr.service";
+import { useLanguage } from "@/context/LanguageContext";
+import { PlanQuotaBanner } from "@/components/hr/PlanQuotaBanner";
+import {
+  getPlanRestrictionState,
+  extractApiErrorMessage,
+} from "@/lib/planEntitlements";
 import { HiringStage, HiringType } from "@/types";
 import HiringFlowSection, { HiringFlowMode } from "@/components/hr/HiringFlowSection";
+import {
+  JobCategoryToggle,
+  isInternshipCategory,
+} from "@/components/common/JobCategoryToggle";
+import { BenefitsSelector } from "@/components/common/BenefitsSelector";
 
 const POPULAR_BENEFITS = [
   "Health & Medical Insurance",
@@ -39,8 +51,19 @@ const POPULAR_BENEFITS = [
 
 export default function CreateJobPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { t } = useLanguage();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const { data: company } = useQuery({
+    queryKey: ["hr-company"],
+    queryFn: () => hrService.getCompanyProfile(),
+    staleTime: 30_000,
+  });
+
+  const planRestriction = getPlanRestrictionState(company?.planSummary, t);
 
   // Form states matching rich job portal standards
   const [title, setTitle] = useState("");
@@ -73,27 +96,15 @@ export default function CreateJobPage() {
     "Flexible Working Hours",
     "Performance Bonus",
   ]);
-  const [customBenefitInput, setCustomBenefitInput] = useState("");
-
-  const handleToggleBenefit = (benefit: string) => {
-    if (selectedBenefits.includes(benefit)) {
-      setSelectedBenefits(selectedBenefits.filter((b) => b !== benefit));
-    } else {
-      setSelectedBenefits([...selectedBenefits, benefit]);
-    }
-  };
-
-  const handleAddCustomBenefit = () => {
-    const trimmed = customBenefitInput.trim();
-    if (trimmed && !selectedBenefits.includes(trimmed)) {
-      setSelectedBenefits([...selectedBenefits, trimmed]);
-      setCustomBenefitInput("");
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (planRestriction.isBlocked) {
+      setErrorMessage(planRestriction.message);
+      return;
+    }
     setIsSubmitting(true);
+    setErrorMessage("");
 
     try {
       const created = await hrService.createJob({
@@ -123,10 +134,16 @@ export default function CreateJobPage() {
       if (created?.id) {
         await hrService.publishJob(created.id).catch(() => {});
       }
+      queryClient.invalidateQueries({ queryKey: ["hr-jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["hr-company"] });
       setSuccess(true);
       setTimeout(() => {
         router.push("/hr/jobs");
       }, 1500);
+    } catch (err: any) {
+      setErrorMessage(
+        extractApiErrorMessage(err, "Failed to post job opening.")
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -200,6 +217,17 @@ export default function CreateJobPage() {
         </p>
       </div>
 
+      {/* Package Quota & Restriction Banner */}
+      <PlanQuotaBanner />
+
+      {/* Error notification */}
+      {errorMessage && (
+        <div className="p-4 bg-rose-50 text-rose-700 text-sm font-semibold rounded-[12px] border border-rose-200 flex items-center gap-2.5 animate-in fade-in">
+          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
       {/* Success notification */}
       {success && (
         <div className="p-4 bg-[#E8F8EF] text-[#22B573] text-sm font-semibold rounded-[12px] border border-[#C6F0D8] flex items-center gap-2.5 animate-in fade-in">
@@ -216,37 +244,38 @@ export default function CreateJobPage() {
             1. Role Title & Core Specifications
           </h3>
 
+          <JobCategoryToggle
+            value={jobType}
+            onChange={(nextType) => {
+              setJobType(nextType);
+              if (isInternshipCategory(nextType)) {
+                setExperience("Internship");
+              } else if (experience === "Internship") {
+                setExperience("Fresher (0 - 1 yr)");
+              }
+            }}
+          />
+
           <div>
             <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
-              Job Opening Title <span className="text-rose-500">*</span>
+              {isInternshipCategory(jobType) ? "Internship Title" : "Job Opening Title"}{" "}
+              <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
               required
-              placeholder="e.g. Graduate Software Engineer (Fresher 2026)"
+              placeholder={
+                isInternshipCategory(jobType)
+                  ? "e.g. Frontend Developer Intern (2026)"
+                  : "e.g. Graduate Software Engineer (Fresher 2026)"
+              }
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] placeholder-[#6B7694] text-sm px-4 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
-                Employment Type <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={jobType}
-                onChange={(e) => setJobType(e.target.value)}
-                className="w-full bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] text-sm px-3.5 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20 cursor-pointer"
-              >
-                <option value="Full Time">Full Time</option>
-                <option value="Internship">Internship</option>
-                <option value="Part Time">Part Time</option>
-                <option value="Contract">Contract</option>
-              </select>
-            </div>
-
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
                 Work Mode <span className="text-rose-500">*</span>
@@ -328,7 +357,7 @@ export default function CreateJobPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
-                Minimum Monthly Salary (₹)
+                {isInternshipCategory(jobType) ? "Minimum Monthly Stipend (₹)" : "Minimum Monthly Salary (₹)"}
               </label>
               <div className="relative">
                 <span className="text-xs font-bold text-[#6B7694] absolute left-3.5 top-1/2 -translate-y-1/2">₹</span>
@@ -344,7 +373,7 @@ export default function CreateJobPage() {
 
             <div>
               <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
-                Maximum Monthly Salary (₹)
+                {isInternshipCategory(jobType) ? "Maximum Monthly Stipend (₹)" : "Maximum Monthly Salary (₹)"}
               </label>
               <div className="relative">
                 <span className="text-xs font-bold text-[#6B7694] absolute left-3.5 top-1/2 -translate-y-1/2">₹</span>
@@ -459,92 +488,17 @@ export default function CreateJobPage() {
           <div className="border-b border-[#EEF1F7] pb-2">
             <h3 className="text-sm font-bold uppercase tracking-wider text-[#1E5BE0] flex items-center gap-2">
               <Gift className="w-4 h-4" />
-              5. Employee Benefits & Perks
+              5. Employee Benefits &amp; Custom Perks
             </h3>
-            <p className="text-[11px] text-[#6B7694] mt-0.5">
-              Highlight company offerings, insurance, and work perks to attract top talent.
-            </p>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#0B1F4B] mb-2">
-              Select Popular Perks & Benefits:
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {POPULAR_BENEFITS.map((benefit) => {
-                const isSelected = selectedBenefits.includes(benefit);
-                return (
-                  <button
-                    key={benefit}
-                    type="button"
-                    onClick={() => handleToggleBenefit(benefit)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-[#E8F0FF] text-[#1E5BE0] border border-[#1E5BE0]/30 shadow-2xs font-bold"
-                        : "bg-[#F4F6FA] text-[#6B7694] border border-[#E3E8F0] hover:bg-[#EAEFF8] hover:text-[#0B1F4B]"
-                    }`}
-                  >
-                    {isSelected ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                    <span>{benefit}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#0B1F4B] mb-1.5">
-              Add Custom Benefit
-            </label>
-            <div className="flex items-center gap-2 max-w-md">
-              <input
-                type="text"
-                placeholder="e.g. Free Cab Facilities, Gym Membership"
-                value={customBenefitInput}
-                onChange={(e) => setCustomBenefitInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddCustomBenefit();
-                  }
-                }}
-                className="flex-1 bg-[#F4F6FA] border border-[#E3E8F0] text-[#0B1F4B] text-xs px-3.5 py-2.5 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#1E5BE0]/20"
-              />
-              <button
-                type="button"
-                onClick={handleAddCustomBenefit}
-                className="px-4 py-2.5 bg-[#1E5BE0] hover:bg-[#1546B0] text-white text-xs font-bold rounded-[10px] transition cursor-pointer shrink-0"
-              >
-                Add
-              </button>
-            </div>
-          </div>
-
-          {selectedBenefits.length > 0 && (
-            <div className="p-3 rounded-xl bg-[#F8FAFD] border border-[#EEF1F7]">
-              <span className="text-[10px] font-bold text-[#8E9AAC] uppercase tracking-wider block mb-2">
-                Currently Selected ({selectedBenefits.length}):
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {selectedBenefits.map((b) => (
-                  <span
-                    key={b}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#D0E2FF] text-[#1E5BE0] text-xs font-medium shadow-2xs"
-                  >
-                    <Check className="w-3 h-3 text-[#22B573]" />
-                    <span>{b}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleBenefit(b)}
-                      className="text-[#8E9AAC] hover:text-rose-500 cursor-pointer ml-1"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          <BenefitsSelector
+            selectedBenefits={selectedBenefits}
+            onChange={setSelectedBenefits}
+            presets={POPULAR_BENEFITS}
+            title="Select Perks & Upload Custom Benefits"
+            subtitle="Choose standard offerings or type your own custom benefits (comma-separated supported)."
+          />
         </div>
 
         {/* Action Buttons */}
@@ -557,11 +511,13 @@ export default function CreateJobPage() {
           </Link>
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="px-6 py-2.5 rounded-[10px] bg-[#1E5BE0] hover:bg-[#1546B0] text-white text-xs font-bold shadow-md shadow-[#1E5BE0]/20 transition-all cursor-pointer flex items-center gap-2"
+            disabled={isSubmitting || planRestriction.isBlocked}
+            className="px-6 py-2.5 rounded-[10px] bg-[#1E5BE0] hover:bg-[#1546B0] text-white text-xs font-bold shadow-md shadow-[#1E5BE0]/20 transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
               <span>Publishing...</span>
+            ) : planRestriction.isBlocked ? (
+              <span>Plan Upgrade Required</span>
             ) : (
               <>
                 <Briefcase className="w-4 h-4" />
