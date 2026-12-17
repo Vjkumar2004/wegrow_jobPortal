@@ -36,7 +36,10 @@ interface Msg91OtpLoginProps {
   onError: (message: string) => void;
 }
 
-const MSG91_WIDGET_SCRIPT_URL = "https://verify.msg91.com/otp-provider.js";
+const MSG91_WIDGET_SCRIPT_URLS = [
+  "https://verify.msg91.com/otp-provider.js",
+  "https://verify.phone91.com/otp-provider.js",
+];
 
 function extractAccessToken(data: unknown): string | null {
   if (typeof data === "string" && data.trim().length > 10) {
@@ -142,23 +145,41 @@ export function Msg91OtpLogin({
       return;
     }
 
-    const existingScript = document.querySelector(
-      `script[src="${MSG91_WIDGET_SCRIPT_URL}"]`
-    ) as HTMLScriptElement | null;
+    const existingScript = MSG91_WIDGET_SCRIPT_URLS.map((url) =>
+      document.querySelector(`script[src="${url}"]`)
+    ).find(Boolean) as HTMLScriptElement | null;
 
     if (existingScript) {
       existingScript.addEventListener("load", initWidget);
       return () => existingScript.removeEventListener("load", initWidget);
     }
 
-    const script = document.createElement("script");
-    script.src = MSG91_WIDGET_SCRIPT_URL;
-    script.async = true;
-    script.onload = initWidget;
-    script.onerror = () => {
-      onError("Failed to load MSG91 OTP widget. Please check your network connection.");
+    let cancelled = false;
+    let attemptIndex = 0;
+
+    const loadAttempt = () => {
+      if (cancelled || attemptIndex >= MSG91_WIDGET_SCRIPT_URLS.length) return;
+      const script = document.createElement("script");
+      script.src = MSG91_WIDGET_SCRIPT_URLS[attemptIndex];
+      script.async = true;
+      script.onload = () => {
+        if (!cancelled) initWidget();
+      };
+      script.onerror = () => {
+        attemptIndex += 1;
+        if (attemptIndex < MSG91_WIDGET_SCRIPT_URLS.length) {
+          loadAttempt();
+        } else if (!cancelled) {
+          onError("Failed to load MSG91 OTP widget. Please check your network connection.");
+        }
+      };
+      document.head.appendChild(script);
     };
-    document.body.appendChild(script);
+
+    loadAttempt();
+    return () => {
+      cancelled = true;
+    };
   }, [widgetId, tokenAuth]);
 
   const formatIdentifier = (rawPhone: string): string => {
