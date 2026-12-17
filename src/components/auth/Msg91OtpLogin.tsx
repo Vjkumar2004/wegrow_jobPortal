@@ -22,7 +22,7 @@ declare global {
       reqId?: string
     ) => void;
     retryOtp?: (
-      channel: string | null,
+      channel: string | number | null,
       success?: (data: unknown) => void,
       failure?: (error: unknown) => void,
       reqId?: string
@@ -274,7 +274,7 @@ export function Msg91OtpLogin({
     if (typeof window.retryOtp !== "function") return;
     setIsLoading(true);
     window.retryOtp(
-      null,
+      "11",
       () => {
         setIsLoading(false);
         setResendCooldown(30);
